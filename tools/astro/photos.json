@@ -1,0 +1,27 @@
+{
+  "source_dir": "C:/AstroProcessing/NGC6960",
+  "catalog": "NGC.csv",
+  "photos": [
+    {
+      "id": "ngc6960-veil-mosaic",
+      "fits": "NGC6960_MOSAIC_MODIFIED.fit",
+      "jpg": "NGC6960_MOSAIC_MODIFIED.jpg",
+      "title": { "en": "Veil Nebula mosaic", "pl": "Mozaika Mgławicy Welon" },
+      "description": {
+        "en": "Wide-field mosaic of the Veil Nebula (Cygnus Loop) in Cygnus, with the Western and Eastern Veil.",
+        "pl": "Szerokokątna mozaika Mgławicy Welon (Cygnus Loop) w Łabędziu, ze Zachodnim i Wschodnim Welonem."
+      },
+      "equipment": "ZWO Seestar S30 Pro",
+      "objects": ["NGC6960", "NGC6992", "NGC6995", "NGC6974", "NGC6979"],
+      "stars": [
+        {
+          "label": "52 Cygni",
+          "ra": 311.4155916501437,
+          "dec": 30.719818940539515,
+          "mag": 3.92,
+          "source": "Gaia DR3 1859330929165858560 (G mag), epoch 2016.0"
+        }
+      ]
+    }
+  ]
+}
