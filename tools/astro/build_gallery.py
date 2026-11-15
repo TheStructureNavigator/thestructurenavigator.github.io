@@ -4,16 +4,22 @@
 FITS (nagłówek WCS + gwiazdy) + JPG + katalog OpenNGC
   -> walidacja zgodności FITS/JPG na gwiazdach
   -> RA/Dec obiektów -> piksele JPG -> ułamki szerokości/wysokości
-  -> portfolio/astro/data/gallery.json + zoptymalizowane WebP
+  -> portfolio/astro/data/gallery.js + zoptymalizowane WebP
   -> tools/astro/report/<id>/ (validation.json, overlay, kadry kontrolne)
 
-Użycie:  python tools/astro/build_gallery.py [--gaia] [--only ID]
-  --gaia   dodatkowa, opcjonalna kontrola WCS względem Gaia DR3 (wymaga sieci; wynik w cache)
+Obiekty są wyszukiwane automatycznie w katalogach lokalnych (tools/astro/catalogs.py): NGC/Messier, IC,
+Sharpless, LDN/Barnard i jasne gwiazdy. Do gallery.js trafiają tylko obiekty z kadru i tylko z katalogów,
+których licencja pozwala na publikację (META[...]["publishable"]).
+
+Użycie:  python tools/astro/build_gallery.py [--gaia] [--only ID] [--star-mag 6.0]
+  --gaia      dodatkowa, opcjonalna kontrola WCS względem Gaia DR3 (wymaga sieci; wynik w cache)
+  --star-mag  limit jasności gwiazd V (domyślnie 6.0; także "star_mag_limit" w photos.json)
 Wymagane: numpy, scipy, astropy, opencv-python.  Opcjonalnie: requests (tylko z --gaia).
 """
 import argparse, csv, io, json, re, sys
 from pathlib import Path
 
+sys.path.insert(0, str(Path(__file__).resolve().parent))  # także pod python -I
 import cv2
 import numpy as np
 from astropy.io import fits
@@ -21,6 +27,9 @@ from astropy.wcs import WCS
 from astropy.wcs.utils import proj_plane_pixel_scales
 from scipy.ndimage import maximum_filter
 from scipy.spatial import cKDTree
+
+import catalogs as catmod
+from catalogs import CatalogError, META, norm
 
 ROOT = Path(__file__).resolve().parents[2]
 TOOLS = Path(__file__).resolve().parent
@@ -36,36 +45,16 @@ MAX_P95_PX = 3.0
 GAIA_MIN_FRACTION = 0.60
 GAIA_MAX_MEDIAN_PX = 2.0
 
-WEBP = {"thumb": (640, 78), "view": (2200, 82), "zoom": (4400, 80)}  # (dłuższy bok, jakość)
+WEBP = {"thumb": (1100, 80), "view": (2200, 82), "zoom": (4400, 80)}  # (dłuższy bok, jakość)
 
 
-# ---------------------------------------------------------------- katalog OpenNGC
-def hms(s):
-    h, m, sec = (float(x) for x in s.split(":"))
-    return 15.0 * (h + m / 60 + sec / 3600)
+DEFAULT_CATALOGS = {"ngc": "required", "ic": "required", "star": "optional", "sh2": "optional", "ldn": "optional"}
+WARNINGS = []
 
 
-def dms(s):
-    sign = -1.0 if s.strip().startswith("-") else 1.0
-    d, m, sec = (abs(float(x)) for x in s.replace("+", "").replace("-", "").split(":"))
-    return sign * (d + m / 60 + sec / 3600)
-
-
-def pretty_name(name):
-    m = re.match(r"^(NGC|IC|M)0*(\d+)(\w*)$", name)
-    return f"{m.group(1)} {m.group(2)}{m.group(3)}" if m else name
-
-
-def load_catalog(path, names):
-    rows = {}
-    with open(path, encoding="utf-8", newline="") as f:
-        for r in csv.DictReader(f, delimiter=";"):
-            if r["Name"] in names:
-                rows[r["Name"]] = r
-    missing = [n for n in names if n not in rows]
-    if missing:
-        sys.exit(f"Brak w katalogu OpenNGC: {missing}")
-    return rows
+def warn(msg):
+    print("  UWAGA:", msg)
+    WARNINGS.append(msg)
 
 
 # ---------------------------------------------------------------- gwiazdy
@@ -179,6 +168,100 @@ def validate_fits_vs_jpg(fits_stars, jpg_stars, fits_shape, jpg_shape):
     return info, to_jpg
 
 
+class Astrometry:
+    """Odwzorowanie niebo <-> piksele (0-based) FITS. Albo wprost z WCS nagłówka, albo przez
+    dopasowanie gwiazd do rozwiązanego obrazu referencyjnego (gdy obróbka usunęła WCS)."""
+
+    def __init__(self, world2pix, pix2world, scale_as, source, info=None):
+        self.world2pix, self.pix2world, self.scale_as, self.source, self.info = world2pix, pix2world, scale_as, source, info or {}
+
+    @classmethod
+    def from_wcs(cls, w, scale_as):
+        return cls(lambda ra, de: np.array(w.all_world2pix(ra, de, 0), float).reshape(2, -1),
+                   lambda x, y: np.array(w.all_pix2world(x, y, 0), float).reshape(2, -1), scale_as, "header")
+
+    @classmethod
+    def from_reference(cls, ref_w, ref_scale_as, M_new2ref, M_ref2new, scale_ratio, source, info):
+        def w2p(ra, de):
+            rx, ry = ref_w.all_world2pix(ra, de, 0)
+            return apply_affine(M_ref2new, np.c_[np.atleast_1d(rx), np.atleast_1d(ry)]).T
+
+        def p2w(x, y):
+            r = apply_affine(M_new2ref, np.c_[np.atleast_1d(x), np.atleast_1d(y)])
+            return np.array(ref_w.all_pix2world(r[:, 0], r[:, 1], 0), float)
+        return cls(w2p, p2w, ref_scale_as * scale_ratio, source, info)
+
+
+def _hp_small(a, f=4):
+    a = cv2.resize(a, (a.shape[1] // f, a.shape[0] // f), interpolation=cv2.INTER_AREA)
+    return (a - cv2.GaussianBlur(a, (0, 0), 6)).astype(np.float32)
+
+
+def register_to_reference(new_lum, ref_lum, new_stars, ref_stars):
+    """Szuka położenia obrazu new w obrazie ref (4 orientacje, skala ~1, przesunięcie), potem dopasowuje
+    transformację afiniczną na gwiazdach. Zwraca (M_new2ref, M_ref2new, scale, info); przy porażce M=None."""
+    f = 4
+    O = _hp_small(ref_lum, f)
+    nh, nw = new_lum.shape
+    best = None
+    for name, (sx, sy) in {"identity": (1, 1), "flip_y": (1, -1), "flip_x": (-1, 1), "rot180": (-1, -1)}.items():
+        t = _hp_small(new_lum[::sy, ::sx], f)
+        if t.shape[0] > O.shape[0] or t.shape[1] > O.shape[1]:
+            continue
+        _, mx, _, loc = cv2.minMaxLoc(cv2.matchTemplate(O, np.ascontiguousarray(t), cv2.TM_CCOEFF_NORMED))
+        if best is None or mx > best[0]:
+            best = (mx, name, sx, sy, loc[0] * f, loc[1] * f)
+    info = {"template_corr": round(float(best[0]), 3) if best else None, "orientation": best[1] if best else None}
+    if not best or best[0] < 0.15:
+        info.update(status="failed", reason="nie znaleziono obrazu w referencji (zbyt słaba korelacja)")
+        return None, None, None, info
+    _, name, sx, sy, ox, oy = best
+    p = new_stars.copy()
+    if sx < 0:
+        p[:, 0] = nw - 1 - p[:, 0]
+    if sy < 0:
+        p[:, 1] = nh - 1 - p[:, 1]
+    p = p + [ox, oy]
+    ia, ib = match(p, ref_stars, tol=10.0)
+    if len(ia) < 20:
+        info.update(status="failed", reason="brak spójnego dopasowania gwiazd do referencji")
+        return None, None, None, info
+    M = fit_affine(new_stars[ia], ref_stars[ib])
+    for tol in (6.0, 3.0, 2.0):
+        ia, ib = match(apply_affine(M, new_stars), ref_stars, tol=tol)
+        M = fit_affine(new_stars[ia], ref_stars[ib])
+    res = np.linalg.norm(apply_affine(M, new_stars[ia]) - ref_stars[ib], axis=1)
+    L = M[:2, :].T  # część liniowa: ref = L @ new + t
+    scale = float(np.sqrt(abs(np.linalg.det(L))))
+    q = apply_affine(M, new_stars)
+    rh, rw = ref_lum.shape
+    n_in = int(((q[:, 0] > 0) & (q[:, 0] < rw) & (q[:, 1] > 0) & (q[:, 1] < rh)).sum())
+    frac = len(ia) / max(n_in, 1)
+    info.update(matched=int(len(ia)), stars_in_overlap=n_in, match_fraction=round(frac, 3),
+                rms_px=round(float(np.sqrt((res ** 2).mean())), 3), p95_px=round(float(np.percentile(res, 95)), 3),
+                scale_ref_px_per_px=round(scale, 5), offset_px=[round(float(M[2, 0]), 1), round(float(M[2, 1]), 1)])
+    reasons = []
+    if len(ia) < MIN_MATCHED:
+        reasons.append(f"za mało dopasowań ({len(ia)} < {MIN_MATCHED})")
+    if frac < MIN_MATCH_FRACTION:
+        reasons.append(f"niski udział dopasowań ({frac:.2f})")
+    if info["rms_px"] > MAX_RMS_PX or info["p95_px"] > MAX_P95_PX:
+        reasons.append(f"zbyt duże reszty (rms {info['rms_px']} px, p95 {info['p95_px']} px)")
+    info["status"] = "ok" if not reasons else "failed"
+    if reasons:
+        info["reason"] = "; ".join(reasons)
+        return None, None, None, info
+    M_back = fit_affine(ref_stars[ib], new_stars[ia])
+    return M, M_back, scale, info
+
+
+def lum_of(path):
+    with fits.open(path, memmap=True) as hl:
+        d = np.asarray(hl[0].data, dtype=np.float32)
+        h = hl[0].header
+    return (d.mean(axis=0) if d.ndim == 3 else d), h
+
+
 def wcs_sanity(hdr, w):
     problems = []
     ct = [hdr.get("CTYPE1", ""), hdr.get("CTYPE2", "")]
@@ -196,19 +279,19 @@ def wcs_sanity(hdr, w):
     return problems, sc
 
 
-def gaia_check(w, to_jpg, jpg_stars, shape, epoch, cache_file):
-    """Opcjonalna niezależna kontrola WCS na gwiazdach Gaia DR3 (G<10.5)."""
-    h, w_px = shape
+def gaia_check(astro, to_jpg, jpg_stars, fits_shape, jpg_shape, epoch, cache_file):
+    """Opcjonalna niezależna kontrola astrometrii na gwiazdach Gaia DR3 (G<10.5)."""
+    fh, fw = fits_shape
     rows = None
     if cache_file.exists():
         rows = list(csv.DictReader(open(cache_file, encoding="utf-8")))
     else:
         try:
             import requests
-            c = w.pixel_to_world_values(w_px / 2, h / 2)
-            rad = float(np.hypot(w_px, h) / 2 * proj_plane_pixel_scales(w).mean() * 1.05)
+            c = astro.pix2world(fw / 2, fh / 2)
+            rad = float(np.hypot(fw, fh) / 2 * float(np.mean(astro.scale_as)) / 3600 * 1.05)
             q = ("SELECT source_id,ra,dec,pmra,pmdec,phot_g_mean_mag FROM gaiadr3.gaia_source WHERE "
-                 f"1=CONTAINS(POINT('ICRS',ra,dec),CIRCLE('ICRS',{c[0]},{c[1]},{rad})) AND phot_g_mean_mag<10.5")
+                 f"1=CONTAINS(POINT('ICRS',ra,dec),CIRCLE('ICRS',{float(c[0][0])},{float(c[1][0])},{rad})) AND phot_g_mean_mag<10.5")
             r = requests.post("https://gea.esac.esa.int/tap-server/tap/sync", timeout=120,
                               data={"REQUEST": "doQuery", "LANG": "ADQL", "FORMAT": "csv", "QUERY": q})
             r.raise_for_status()
@@ -224,9 +307,9 @@ def gaia_check(w, to_jpg, jpg_stars, shape, epoch, cache_file):
     pmde = np.array([float(r["pmdec"] or 0) for r in rows])
     ra = ra + pmra / np.cos(np.radians(de)) * dt / 3.6e6
     de = de + pmde * dt / 3.6e6
-    fx, fy = w.all_world2pix(ra, de, 0)
+    fx, fy = astro.world2pix(ra, de)
     p = to_jpg(np.c_[fx, fy])
-    jh, jw = shape
+    jh, jw = jpg_shape
     inside = (p[:, 0] > 20) & (p[:, 0] < jw - 20) & (p[:, 1] > 20) & (p[:, 1] < jh - 20)
     d, _ = cKDTree(jpg_stars).query(p[inside])
     frac, med = float(np.mean(d < 3)), float(np.median(d))
@@ -234,7 +317,7 @@ def gaia_check(w, to_jpg, jpg_stars, shape, epoch, cache_file):
     out = {"status": "ok" if ok else "failed", "stars_in_field": int(inside.sum()),
            "fraction_within_3px": round(frac, 3), "median_px": round(med, 3)}
     if not ok:
-        out["reason"] = "WCS niezgodny z gwiazdami Gaia"
+        out["reason"] = "astrometria niezgodna z gwiazdami Gaia"
     return out
 
 
@@ -250,13 +333,15 @@ def save_webp(img, long_side, quality, path):
             "kb": round(path.stat().st_size / 1024)}
 
 
-def draw_report(jpg, markers_px, stars_px, path):
-    s = 1100 / jpg.shape[0]
-    im = cv2.resize(jpg, None, fx=s, fy=s, interpolation=cv2.INTER_AREA)
-    for label, (x, y) in markers_px:
-        c = (int(x * s), int(y * s))
-        cv2.circle(im, c, 14, (255, 220, 120), 1, cv2.LINE_AA)
-        cv2.putText(im, label, (c[0] + 18, c[1] + 4), cv2.FONT_HERSHEY_SIMPLEX, 0.5, (255, 220, 120), 1, cv2.LINE_AA)
+def draw_report(jpg, pts, path):
+    """pts: (label, (x, y), published). Opublikowane na niebiesko, wstrzymane (licencja) na pomarańczowo."""
+    s_ = 1100 / jpg.shape[0]
+    im = cv2.resize(jpg, None, fx=s_, fy=s_, interpolation=cv2.INTER_AREA)
+    for label, (x, y), pub in pts:
+        c = (int(x * s_), int(y * s_))
+        col = (255, 220, 120) if pub else (80, 170, 255)
+        cv2.circle(im, c, 9 if pub else 12, col, 1, cv2.LINE_AA)
+        cv2.putText(im, label, (c[0] + 12, c[1] + 4), cv2.FONT_HERSHEY_SIMPLEX, 0.4, col, 1, cv2.LINE_AA)
     path.parent.mkdir(parents=True, exist_ok=True)
     cv2.imwrite(str(path), im, [cv2.IMWRITE_JPEG_QUALITY, 88])
 
@@ -272,8 +357,200 @@ def crop_report(jpg, label, x, y, path, half=150):
     cv2.imwrite(str(path), c, [cv2.IMWRITE_JPEG_QUALITY, 90])
 
 
+# ---------------------------------------------------------------- obiekty z katalogów
+def _unit(ra, de):
+    ra, de = np.radians(ra), np.radians(de)
+    return np.c_[np.cos(de) * np.cos(ra), np.cos(de) * np.sin(ra), np.sin(de)]
+
+
+def _excluded(o, ex):
+    keys = {norm(o["id"]), norm(o["label"])} | {norm(p) for p in o["label"].split("·")} | {norm(n) for n in o.get("names", [])}
+    return bool(keys & ex)
+
+
+def find_objects(photo, cfg, catalog_path, astro, to_jpg, fits_shape, jpg_shape, star_limit):
+    """Zwraca ({grupa: [obiekty z polami _x,_y (piksele JPG)]}, raport). Wszystkie obiekty w kadrze, także z katalogów
+    wstrzymanych do publikacji (te są tylko w raporcie)."""
+    fh, fw = fits_shape
+    jh, jw = jpg_shape
+    modes = {**DEFAULT_CATALOGS, **cfg.get("catalogs", {}), **photo.get("catalogs", {})}
+    for g, m in modes.items():
+        if g not in DEFAULT_CATALOGS or m not in ("required", "optional", False, "off"):
+            sys.exit(f"photos.json: nieprawidłowe ustawienie catalogs.{g} = {m!r} (dozwolone: required, optional, false)")
+    on = {g for g, m in modes.items() if m in ("required", "optional")}
+    for legacy in ("objects", "stars"):
+        if photo.get(legacy):
+            warn(f'photos.json: pole "{legacy}" jest ignorowane (wyszukiwanie jest automatyczne; użyj extra_objects/exclude)')
+
+    cache = catmod.CACHE_DIR
+    loaded, errors = {}, {}
+
+    def attempt(groups, fn):
+        try:
+            res = fn()
+        except CatalogError as e:
+            for g in groups:
+                if g in on:
+                    if modes[g] == "required":
+                        sys.exit(f"BŁĄD: wymagany katalog '{g}' niedostępny: {e}")
+                    warn(f"katalog opcjonalny '{g}' pominięty: {e}")
+                    errors[g] = str(e)
+            return None
+        return res
+
+    if on & {"ngc", "ic"}:
+        r = attempt(["ngc", "ic"], lambda: catmod.load_openngc(catalog_path))
+        if r:
+            loaded.update(r)
+    stars_all = []
+    if "star" in on:
+        stars_all = attempt(["star"], lambda: catmod.load_stars(cache / "hyg_slim.csv", max(star_limit, 9.0))) or []
+        loaded["star"] = [o for o in stars_all if o["mag"] <= star_limit]
+    if "sh2" in on:
+        r = attempt(["sh2"], lambda: catmod.load_sh2(cache / "sh2.tsv"))
+        if r is not None:
+            loaded["sh2"] = r
+    if "ldn" in on:
+        r = attempt(["ldn"], lambda: catmod.load_ldn_barnard(cache / "ldn.tsv", cache / "barnard.tsv"))
+        if r is not None:
+            loaded["ldn"] = r
+    dedupe = {}
+    for g in ("ngc", "ic"):
+        if g in loaded and stars_all:
+            loaded[g], dedupe[g] = catmod.drop_stars_listed_as_dso(loaded[g], stars_all)
+
+    # ręczne uzupełnienia
+    for e in photo.get("extra_objects", []):
+        g = e.get("group", "ngc")
+        loaded.setdefault(g, []).append({
+            "id": e["label"], "label": e["label"], "kind": "star" if g == "star" else "dso", "type": e.get("type", "*" if g == "star" else "Other"),
+            "ra": e["ra"], "dec": e["dec"], "size_arcmin": e.get("size_arcmin"), "mag": e.get("mag"),
+            "names": e.get("names", []), "note": e.get("note"), "_extra": True})
+    ex = {norm(x) for x in photo.get("exclude", [])}
+
+    c = astro.pix2world(fw / 2, fh / 2)
+    radius = float(np.hypot(fw, fh) / 2 * float(np.mean(astro.scale_as)) / 3600 * 1.15)
+    cosr = np.cos(np.radians(radius))
+    cvec = _unit(float(c[0][0]), float(c[1][0]))[0]
+    found, n_found, n_pub, skipped_ex, noconv = {}, {}, {}, 0, 0
+    for g, objs in loaded.items():
+        objs = [o for o in objs if not _excluded(o, ex)] if ex else objs
+        if not objs:
+            found[g] = []
+            continue
+        cand = [o for o, d in zip(objs, _unit(np.array([o["ra"] for o in objs]), np.array([o["dec"] for o in objs])) @ cvec) if d >= cosr]
+        out = []
+        if cand:
+            try:
+                fx, fy = astro.world2pix(np.array([o["ra"] for o in cand]), np.array([o["dec"] for o in cand]))
+                xy = to_jpg(np.c_[fx, fy])
+            except Exception as e:  # np. brak zbieżności SIP daleko od kadru
+                warn(f"{g}: błąd rzutowania WCS ({type(e).__name__}); obiekty tej grupy pominięte")
+                xy = np.empty((0, 2))
+                cand = []
+            for o, (x, y) in zip(cand, xy):
+                if 0 <= x < jw and 0 <= y < jh:
+                    out.append({**o, "g": g, "_x": float(x), "_y": float(y)})
+        found[g] = out
+        n_found[g] = len(out)
+        n_pub[g] = len(out) if (META[g]["publishable"] or any(o.get("_extra") for o in out)) else 0
+    for g in ("ngc", "ic", "sh2", "ldn", "star"):
+        if g in on and g not in found:
+            found[g] = []
+            n_found[g] = 0
+    rep_ = {"found": n_found, "published": n_pub, "modes": {g: modes[g] for g in DEFAULT_CATALOGS},
+            "unavailable": errors, "skipped_rows": {g: catmod.LAST_SKIPPED.get(g, 0) for g in loaded},
+            "dedupe_weak_dso_vs_star": dedupe, "star_mag_limit": star_limit,
+            "withheld": {g: META[g]["license"] for g in found if not META[g]["publishable"]}}
+    # unikalność identyfikatorów w grupie
+    for g, objs in found.items():
+        seen, uniq = set(), []
+        for o in objs:
+            if o["id"] in seen:
+                continue
+            seen.add(o["id"])
+            uniq.append(o)
+        found[g] = uniq
+    return found, rep_
+
+
+def acquisition(hdr, override):
+    """Dane ekspozycji z nagłówka FITS (STACKCNT, EXPTIME, LIVETIME, GAIN, FILTER); photos.json["acquisition"] je nadpisuje
+    (np. filtr i noce, gdy nagłówek zbiorczy ich nie ma albo jest niejednoznaczny). Brakujące pola są pomijane."""
+    a = {}
+    if hdr.get("STACKCNT"):
+        a["frames"] = int(hdr["STACKCNT"])
+    if hdr.get("EXPTIME"):
+        a["exposure_s"] = float(hdr["EXPTIME"]) if float(hdr["EXPTIME"]) % 1 else int(hdr["EXPTIME"])
+    if hdr.get("LIVETIME"):
+        a["total_s"] = int(round(float(hdr["LIVETIME"])))
+    elif a.get("frames") and a.get("exposure_s"):
+        a["total_s"] = int(round(a["frames"] * a["exposure_s"]))
+    if hdr.get("GAIN") is not None:
+        a["gain"] = int(hdr["GAIN"]) if float(hdr["GAIN"]) % 1 == 0 else float(hdr["GAIN"])
+    a.update(override or {})
+    return a or None
+
+
+def build_markers(found, jw, jh):
+    """Tylko obiekty z katalogów publikowalnych (lub dodane ręcznie), posortowane wg ważności (dla etykiet)."""
+    items = []
+    for g, objs in found.items():
+        for o in objs:
+            if not (META[g]["publishable"] or o.get("_extra")):
+                continue
+            size = (o["size_arcmin"] or [0])[0] or 0
+            if o["kind"] == "dso":
+                pri = (0 if size >= 10 else 2, -size)
+            else:
+                pri = (1 if (o["mag"] is not None and o["mag"] < 3.5) else 3, o["mag"] if o["mag"] is not None else 99)
+            m = {"id": o["id"], "label": o["label"], "kind": o["kind"], "g": g, "type": o["type"]}
+            if o.get("size_arcmin"):
+                m["size_arcmin"] = o["size_arcmin"]
+            if o.get("mag") is not None:
+                m["mag"] = o["mag"]
+            if o.get("names"):
+                m["names"] = o["names"]
+            if o.get("note"):
+                m["note"] = o["note"]
+            m.update(ra=round(o["ra"], 5), dec=round(o["dec"], 5),
+                     x=round((o["_x"] + 0.5) / jw, 5), y=round((o["_y"] + 0.5) / jh, 5))
+            items.append((pri, m))
+    items.sort(key=lambda t: t[0])
+    return [m for _, m in items]
+
+
+def groups_summary(found):
+    return {g: sum(1 for o in objs if META[g]["publishable"] or o.get("_extra"))
+            for g, objs in found.items() if META[g]["publishable"]}
+
+
+def credits_for(found):
+    cr = []
+    for g, objs in found.items():
+        if objs and META[g]["publishable"] and META[g]["credit"] not in cr:
+            cr.append(META[g]["credit"])
+    return cr
+
+
+def check_control(photo, found):
+    """Obiekt kontrolny (np. 52 Cygni) z niezależnymi współrzędnymi (Gaia) musi być znaleziony w katalogu gwiazd."""
+    c = photo.get("control")
+    if not c:
+        return None
+    best = None
+    for o in found.get("star", []):
+        d = np.hypot((o["ra"] - c["ra"]) * np.cos(np.radians(c["dec"])), o["dec"] - c["dec"]) * 3600
+        if best is None or d < best[0]:
+            best = (d, o)
+    if best is None or best[0] > 5:
+        return {"label": c["label"], "found": False, "pass": False, "nearest_arcsec": round(float(best[0]), 1) if best else None}
+    return {"label": c["label"], "found": True, "as": best[1]["label"], "offset_arcsec": round(float(best[0]), 2),
+            "pass": bool(best[0] <= 3.0), "crop_xy": [float(best[1]["_x"]), float(best[1]["_y"])], "source": c.get("source")}
+
+
 # ---------------------------------------------------------------- główny przebieg
-def process(photo, source_dir, catalog_path, use_gaia):
+def process(photo, source_dir, catalog_path, use_gaia, cfg, star_mag_cli=None):
     pid = photo["id"]
     rep = REPORT / pid
     rep.mkdir(parents=True, exist_ok=True)
@@ -285,74 +562,84 @@ def process(photo, source_dir, catalog_path, use_gaia):
         sys.exit(f"Nie można odczytać {jpg_path}")
     jh, jw = jpg.shape[:2]
 
-    with fits.open(fits_path, memmap=True) as hl:
-        hdr = hl[0].header
-        data = np.asarray(hl[0].data, dtype=np.float32)
-    lum = data.mean(axis=0) if data.ndim == 3 else data
-    del data
+    lum, hdr = lum_of(fits_path)
     fh, fw = lum.shape
 
     w = WCS(hdr, naxis=2)
     problems, scale_as = wcs_sanity(hdr, w)
-    val = {"wcs_problems": problems, "pixel_scale_arcsec": [round(float(x), 4) for x in scale_as],
-           "plate_solved_flag": hdr.get("PLTSOLVD"), "ctype": [hdr.get("CTYPE1"), hdr.get("CTYPE2")],
-           "sip": "SIP" in str(hdr.get("CTYPE1", ""))}
+    val = {"wcs_problems": problems, "plate_solved_flag": hdr.get("PLTSOLVD"),
+           "ctype": [hdr.get("CTYPE1"), hdr.get("CTYPE2")], "sip": "SIP" in str(hdr.get("CTYPE1", ""))}
 
-    markers, to_jpg = None, None
-    if problems:
-        val.update(status="failed", reason="WCS: " + "; ".join(problems))
+    markers, to_jpg, astro = None, None, None
+    print("  wykrywanie gwiazd...")
+    fs = detect_stars(lum)
+    if not problems:
+        astro = Astrometry.from_wcs(w, scale_as)
+        val["wcs_source"] = "header"
+    elif photo.get("wcs_reference"):
+        # WCS z nagłówka niedostępny (usunięty przez obróbkę) -> przenieś z rozwiązanego obrazu referencyjnego
+        ref_path = source_dir / photo["wcs_reference"]
+        ref_lum, ref_hdr = lum_of(ref_path)
+        ref_w = WCS(ref_hdr, naxis=2)
+        ref_problems, ref_scale = wcs_sanity(ref_hdr, ref_w)
+        val["wcs_source"] = f"reference registration: {ref_path.name}"
+        if ref_problems:
+            val.update(status="failed", reason="WCS referencji: " + "; ".join(ref_problems))
+        else:
+            rs = detect_stars(ref_lum)
+            M, Mb, sc, reg = register_to_reference(lum, ref_lum, fs, rs)
+            val["registration"] = reg
+            print(f"  rejestracja do referencji ({ref_path.name}): {reg.get('status')} matched={reg.get('matched')} "
+                  f"rms={reg.get('rms_px')} p95={reg.get('p95_px')} orient={reg.get('orientation')}")
+            if M is None:
+                val.update(status="failed", reason="rejestracja do referencji: " + reg.get("reason", "?"))
+            else:
+                astro = Astrometry.from_reference(ref_w, ref_scale, M, Mb, sc, ref_path.name, reg)
+        del ref_lum
     else:
-        print("  wykrywanie gwiazd…")
-        fs = detect_stars(lum)
+        val.update(status="failed", reason="WCS: " + "; ".join(problems))
+    del lum
+
+    if astro is not None:
+        scale_as = astro.scale_as
+        val["pixel_scale_arcsec"] = [round(float(x), 4) for x in scale_as]
         js = detect_stars(cv2.cvtColor(jpg, cv2.COLOR_BGR2GRAY))
-        del lum
         match_info, to_jpg = validate_fits_vs_jpg(fs, js, (fh, fw), (jh, jw))
         val.update(match_info)
         print(f"  dopasowanie FITS<->JPG: {match_info.get('status')} "
               f"matched={match_info.get('matched')} rms={match_info.get('rms_px')} p95={match_info.get('p95_px')}")
         if val["status"] == "ok" and use_gaia:
             epoch = float(str(hdr.get("DATE-OBS", "2016"))[:4]) + 0.5
-            g = gaia_check(w, to_jpg, js, (jh, jw), epoch, CACHE / f"{pid}_gaia.csv")
+            g = gaia_check(astro, to_jpg, js, (fh, fw), (jh, jw), epoch, CACHE / f"{pid}_gaia.csv")
             val["gaia_check"] = g
             print(f"  kontrola Gaia: {g}")
             if g["status"] == "failed":
                 val.update(status="failed", reason=g["reason"])
 
-    # --- obiekty
-    cat = load_catalog(catalog_path, photo["objects"])
-    targets = []
-    for oid in photo["objects"]:
-        r = cat[oid]
-        targets.append({
-            "id": oid, "label": pretty_name(oid), "kind": "dso", "type": r["Type"],
-            "ra": hms(r["RA"]), "dec": dms(r["Dec"]), "const": r["Const"],
-            "size_arcmin": [float(r["MajAx"]) if r["MajAx"] else None, float(r["MinAx"]) if r["MinAx"] else None],
-            "names": [n for n in r["Common names"].split(",") if n],
-            "note": r["OpenNGC notes"] or None, "source": "OpenNGC",
-        })
-    for s in photo.get("stars", []):
-        targets.append({"id": s["label"], "label": s["label"], "kind": "star", "type": "*", "ra": s["ra"],
-                        "dec": s["dec"], "mag": s.get("mag"), "source": s["source"]})
-
-    skipped, report_pts = [], []
+    # --- obiekty: automatyczne wyszukiwanie w katalogach lokalnych
+    found, markers, cat_report = {}, None, {}
     if val["status"] == "ok":
-        markers = []
-        for t in targets:
-            fx, fy = w.all_world2pix(t["ra"], t["dec"], 0)
-            x, y = to_jpg([fx, fy])[0]
-            if not (0 <= x < jw and 0 <= y < jh):
-                skipped.append({"id": t["id"], "reason": "poza kadrem", "xy": [round(float(x)), round(float(y))]})
-                continue
-            m = {k: v for k, v in t.items() if k not in ("ra", "dec")}
-            m.update(ra=round(t["ra"], 5), dec=round(t["dec"], 5),
-                     x=round(float((x + 0.5) / jw), 5), y=round(float((y + 0.5) / jh), 5))
-            markers.append(m)
-            report_pts.append((t["label"], (float(x), float(y))))
-            print(f"  {t['label']:10s} px=({x:7.1f},{y:7.1f})")
-            if t["kind"] == "star":
-                crop_report(jpg, t["label"], x, y, rep / f"crop_{t['id'].replace(' ', '')}.jpg")
-        draw_report(jpg, report_pts, [], rep / "overlay.jpg")
-    val["skipped_objects"] = skipped
+        star_limit = star_mag_cli if star_mag_cli is not None else photo.get("star_mag_limit", cfg.get("star_mag_limit", 6.0))
+        found, cat_report = find_objects(photo, cfg, catalog_path, astro, to_jpg, (fh, fw), (jh, jw), star_limit)
+        markers = build_markers(found, jw, jh)
+        for g, n in cat_report["found"].items():
+            pub = cat_report["published"].get(g, 0)
+            print(f"  {g:5s} w kadrze: {n:3d}  opublikowane: {pub:3d}" + ("" if META[g]["publishable"] or g not in META else "  (WSTRZYMANE: licencja niepotwierdzona)"))
+        pts = [(o["label"], (o["_x"], o["_y"]), META.get(o["g"], {}).get("publishable", True)) for g in found for o in found[g]]
+        draw_report(jpg, pts, rep / "overlay.jpg")
+        ctl = check_control(photo, found)
+        if ctl:
+            val["control"] = ctl
+            print(f"  kontrola {ctl['label']}: {ctl}")
+            if ctl.get("found") and ctl.get("crop_xy"):
+                crop_report(jpg, ctl["label"], ctl["crop_xy"][0], ctl["crop_xy"][1], rep / f"crop_{norm(ctl['label'])}.jpg")
+            if not ctl.get("pass"):
+                warn(f"obiekt kontrolny {ctl['label']} nie przeszedł weryfikacji: {ctl}")
+        val["catalogs"] = cat_report
+        (rep / "objects.json").write_text(json.dumps(
+            {g: [{k: v for k, v in o.items() if not k.startswith("_")} | {"px": [round(o["_x"], 1), round(o["_y"], 1)]} for o in objs]
+             for g, objs in found.items()}, indent=1, ensure_ascii=False), encoding="utf-8")
+    val["warnings"] = list(WARNINGS)
     (rep / "validation.json").write_text(json.dumps(val, indent=2, ensure_ascii=False), encoding="utf-8")
 
     # --- obrazy WebP
@@ -362,13 +649,15 @@ def process(photo, source_dir, catalog_path, use_gaia):
 
     fov = [round(float(fw * scale_as[0] / 3600), 2), round(float(fh * scale_as[1] / 3600), 2)]
     return {
-        "id": pid, "title": photo["title"], "description": photo["description"],
-        "equipment": photo.get("equipment"), "width": jw, "height": jh,
+        "id": pid, "type": photo.get("type"), "title": photo["title"], "alt_title": photo.get("alt_title"), "description": photo["description"],
+        "equipment": photo.get("equipment"), "acq": acquisition(hdr, photo.get("acquisition")), "width": jw, "height": jh,
         "scale_arcsec_px": round(float(scale_as.mean()), 2), "fov_deg": fov,
         "focal_length_mm": hdr.get("FOCALLEN"),
         "images": imgs,
         "validation": {k: val.get(k) for k in ("status", "reason", "matched", "rms_px") if val.get(k) is not None},
         "markers": markers,
+        "groups": groups_summary(found) if markers is not None else None,
+        "credits": credits_for(found) if markers is not None else None,
     }
 
 
@@ -377,20 +666,27 @@ def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--gaia", action="store_true")
     ap.add_argument("--only")
+    ap.add_argument("--star-mag", type=float, default=None)
     a = ap.parse_args()
     cfg = json.loads((TOOLS / "photos.json").read_text(encoding="utf-8"))
-    src = Path(cfg["source_dir"])
+    default_src = Path(cfg["source_dir"])
     photos = [p for p in cfg["photos"] if not a.only or p["id"] == a.only]
-    result = [process(p, src, src / cfg["catalog"], a.gaia) for p in photos]
-    out = OUT / "data" / "gallery.json"
+    # wpisy z "placeholder": true nie mają plików - galeria pokazuje je jako "wkrótce"
+    result = [({"id": p["id"], "placeholder": True, "type": p.get("type"), "title": p.get("title")}
+               if p.get("placeholder") else process(p, Path(p.get("source_dir", cfg["source_dir"])), default_src / cfg["catalog"], a.gaia, cfg, a.star_mag)) for p in photos]
+    out = OUT / "data" / "gallery.js"  # zwykły skrypt, bo fetch() nie działa z file://
     if a.only and out.exists():  # --only: podmień tylko wybrany wpis, resztę zostaw
         done = {r["id"] for r in result}
-        old = json.loads(out.read_text(encoding="utf-8"))["photos"]
+        old = json.loads(out.read_text(encoding="utf-8").split("=", 1)[1].rstrip().rstrip(";"))["photos"]
         result = [r for r in old if r["id"] not in done] + result
     out.parent.mkdir(parents=True, exist_ok=True)
-    out.write_text(json.dumps({"version": 1, "photos": result}, ensure_ascii=False, separators=(",", ":")),
-                   encoding="utf-8")
+    payload = json.dumps({"version": 1, "photos": result}, ensure_ascii=False, separators=(",", ":"))
+    out.write_text("window.ASTRO_GALLERY=" + payload + ";\n", encoding="utf-8")
     print(f"zapisano {out.relative_to(ROOT)} ({out.stat().st_size} B)")
+    if WARNINGS:
+        print("\nOSTRZEŻENIA (" + str(len(WARNINGS)) + "):")
+        for w in WARNINGS:
+            print(" -", w)
 
 
 if __name__ == "__main__":

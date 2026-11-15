@@ -4,24 +4,66 @@
   "photos": [
     {
       "id": "ngc6960-veil-mosaic",
-      "fits": "NGC6960_MOSAIC_MODIFIED.fit",
-      "jpg": "NGC6960_MOSAIC_MODIFIED.jpg",
-      "title": { "en": "Veil Nebula mosaic", "pl": "Mozaika Mgławicy Welon" },
+      "fits": "NGC6960_UPGRADED_V2.fits",
+      "jpg": "NGC6960_UPGRADED_V2.jpg",
+      "type": "snr",
+      "title": {
+        "en": "Cygnus Loop",
+        "pl": "Pętla Łabędzia"
+      },
+      "alt_title": {
+        "en": "Veil Nebula Complex",
+        "pl": "Kompleks Mgławicy Welon"
+      },
       "description": {
-        "en": "Wide-field mosaic of the Veil Nebula (Cygnus Loop) in Cygnus, with the Western and Eastern Veil.",
-        "pl": "Szerokokątna mozaika Mgławicy Welon (Cygnus Loop) w Łabędziu, ze Zachodnim i Wschodnim Welonem."
+        "en": "Wide-field mosaic of the Cygnus Loop supernova remnant, encompassing the Eastern and Western Veil Nebula, Pickering's Triangle, and surrounding filamentary structures.",
+        "pl": "Szerokokątna mozaika Pętli Łabędzia — pozostałości po supernowej obejmującej Wschodni i Zachodni Welon, Trójkąt Pickeringa oraz otaczające je struktury włókniste."
       },
       "equipment": "ZWO Seestar S30 Pro",
-      "objects": ["NGC6960", "NGC6992", "NGC6995", "NGC6974", "NGC6979"],
-      "stars": [
+      "wcs_reference": "D:/ASTROFOTO[captures]/NGC6960_3/NGC6960_NORMALIZED.fit",
+      "control": {
+        "label": "52 Cygni",
+        "ra": 311.4155916501437,
+        "dec": 30.719818940539515,
+        "source": "Gaia DR3 1859330929165858560, epoch 2016.0"
+      },
+      "extra_objects": [
         {
-          "label": "52 Cygni",
-          "ra": 311.4155916501437,
-          "dec": 30.719818940539515,
-          "mag": 3.92,
-          "source": "Gaia DR3 1859330929165858560 (G mag), epoch 2016.0"
+          "label": "Pickering's Triangle",
+          "ra": 312.12293,
+          "dec": 31.58412,
+          "group": "ngc",
+          "type": "SNR",
+          "names": [
+            "Fleming's Triangle"
+          ],
+          "note": "Source of position: TSN — centre measured from the image (accuracy ~±1′, not a catalogue position). Historical designation Simeis 3-188 unconfirmed."
         }
-      ]
+      ],
+      "source_dir": "D:/ASTROFOTO[captures]/NGC6960_3",
+      "acquisition": {
+        "filter": "LP",
+        "nights": [
+          "2026-11-04",
+          "2026-11-05"
+        ]
+      }
+    },
+    {
+      "id": "placeholder-1",
+      "placeholder": true
+    },
+    {
+      "id": "placeholder-2",
+      "placeholder": true
     }
-  ]
+  ],
+  "catalogs": {
+    "ngc": "required",
+    "ic": "required",
+    "star": "optional",
+    "sh2": "optional",
+    "ldn": "optional"
+  },
+  "star_mag_limit": 6.0
 }
