@@ -39,6 +39,7 @@
     <link rel="stylesheet" href="css/responsive.css">
     <!-- Custom CSS -->
     <link rel="stylesheet" href="css/custom.css">
+    <link rel="stylesheet" href="astro/astro.css">
 	<script src="js/modernizr.js"></script>
     <script type="application/ld+json">
       {
@@ -115,9 +116,6 @@
             </li>
             <li class="nav-item">
               <a class="nav-link" href="../#contact">Contact</a>
-            </li>
-            <li class="nav-item">
-              <a class="nav-link" href="astro/">Astrophotography</a>
             </li>
           </ul>
         </div>
@@ -268,6 +266,7 @@
 				<span class="connector-rail"></span>
 				<span class="connector-branch connector-branch-left"></span>
 				<span class="connector-branch connector-branch-center"></span>
+				<span class="connector-branch connector-branch-center2"></span>
 				<span class="connector-branch connector-branch-right"></span>
 			</div>
 			
@@ -277,6 +276,7 @@
 						<button class="btn-new from-middle animated active" data-filter=".gal_realestate">Real Estate Website & CRM</button>
 						<button class="btn-new from-middle animated" data-filter=".gal_knowledge">Knowledge Center</button>
 						<button class="btn-new from-middle animated" data-filter=".gal_research">Research</button>
+						<button class="btn-new from-middle animated" data-filter=".gal_astro">Astrophotography</button>
 					</div>
 				</div>
 			</div>
@@ -353,6 +353,19 @@
 						</div>
 					</div>
 				</div>
+			</div>
+
+			<div class="astro-tab" id="astro-tab">
+				<div class="astro-intro">
+					<div class="astro-intro-text">
+						<p class="astro-title">Observational Astronomy &amp; Astrophotography</p>
+						<p class="astro-text astro-p1">This area combines observational astronomy, astrophotography, and astronomical data analysis. It covers observation planning based on object positions and sky conditions, acquisition setup, image capture, and subsequent processing and analysis.</p>
+						<p class="astro-text astro-p2">An important part of this work is the use of computational methods and the development of custom tools supporting the entire observational workflow from target selection and visibility analysis to session planning, data acquisition, organization, and processing.</p>
+						<p class="astro-text astro-p3">The area is developed alongside practical observations and serves as an experimental space at the intersection of astronomy, mathematics, data analysis, and software engineering.</p>
+					</div>
+					<div class="astro-intro-logo"><img src="astro/tsn_dss_icon.webp" alt="TSN DSS logo" width="640" height="640" loading="lazy" decoding="async"></div>
+				</div>
+				<ul class="astro-grid" id="astro-grid"></ul>
 			</div>
 
 			<div class="research-tab" id="research-tab">
@@ -535,6 +548,36 @@
         </div><!-- end container -->
     </div><!-- end copyrights -->
 
+
+    <!-- Astrophotography viewer -->
+    <div id="astro-viewer" role="dialog" aria-modal="true" aria-labelledby="astro-v-title" hidden>
+      <div class="vbar">
+        <h2 id="astro-v-title"></h2>
+        <div class="astro-chips" id="astro-chips" role="group" aria-label="Marker categories" hidden></div>
+        <div class="vbtns">
+          <button type="button" id="astro-b-markers" aria-pressed="false"></button>
+          <button type="button" id="astro-b-info" aria-pressed="false"></button>
+          <button type="button" id="astro-b-close" aria-label="Close">&times;</button>
+        </div>
+      </div>
+      <div class="vbody">
+        <div class="stage" id="astro-stage" tabindex="-1">
+          <div class="canvas" id="astro-canvas">
+            <img id="astro-v-img" alt="" draggable="false" decoding="async">
+            <div class="markers" id="astro-markers"></div>
+          </div>
+          <div class="zoomctl">
+            <button type="button" id="astro-z-in" aria-label="Zoom in">+</button>
+            <button type="button" id="astro-z-out" aria-label="Zoom out">&minus;</button>
+            <button type="button" id="astro-z-fit" aria-label="Fit">&#x2922;</button>
+          </div>
+          <div class="hd" id="astro-hd" hidden></div>
+          <div class="caption" id="astro-caption" hidden></div>
+        </div>
+        <aside class="info" id="astro-info" hidden></aside>
+      </div>
+    </div>
+
     <a href="#" id="scroll-to-top" class="dmtop global-radius"><i class="fa fa-angle-up"></i></a>    <!-- ALL JS FILES -->
     <script src="js/all.js"></script>
 	<!-- Camera Slider -->
@@ -545,6 +588,8 @@
     <!-- ALL PLUGINS -->
     <script src="js/custom.js"></script>
     <script src="../assets/js/i18n.js"></script>
+    <script src="astro/data/gallery.js"></script>
+    <script src="astro/astro.js"></script>
     <script>
       document.getElementById('portfolio-actual-year').textContent = new Date().getFullYear();
 

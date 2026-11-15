@@ -1,8 +1,7 @@
-/* Galeria astrofotografii: statyczna, bez zależności. Dane: data/gallery.json (ścieżki względne). */
+/* Galeria astrofotografii: statyczna, bez zależności. Dane: data/gallery.js (window.ASTRO_GALLERY), ścieżki względne do tego katalogu. */
 (function () {
   "use strict";
 
-  var STORAGE_KEY = "tsn-language"; // ten sam klucz co reszta serwisu (assets/js/i18n.js)
   var UI = {
     en: {
       back: "← Portfolio", heading: "Astrophotography",
@@ -10,13 +9,13 @@
       title: "Astrophotography | TSN | TheStructureNavigator",
       markers: "Markers", info: "Info", close: "Close",
       markersOff: "Markers unavailable", loadErr: "Could not load the gallery.",
-      hd: "Loading full resolution…", about: "About", equipment: "Equipment", size: "Size", scale: "Scale",
+      hd: "Loading full resolution…", about: "About", equipment: "Equipment", frames: "Frames", integration: "Total exposure", filter: "Filter", gain: "Gain", nights: "Nights", night: "Date", size: "Size", scale: "Scale",
       field: "Field of view", focal: "Focal length", objects: "Objects",
-      catSize: "catalog size", names: "also", fine: "Marker positions come from catalogue coordinates and show approximate locations, not the outlines of extended objects.",
+      catSize: "catalog size", names: "also", fine: "Marker positions come from catalogue coordinates (unless a note says otherwise) and show approximate locations, not the outlines of extended objects.",
       verified: "Marker positions verified against {n} stars in the image (rms {r} px).",
       noMarkers: "Object markers are not available for this image (no verified astrometric solution).",
-      sources: "Sources", srcCat: "Objects: OpenNGC (CC BY-SA 4.0).", srcStar: "52 Cygni: Gaia DR3.",
-      types: { SNR: "Supernova remnant", "*": "Star" }, flag: "Switch language to Polski", other: "pl", unit: "px"
+      sources: "Sources", groups: { ngc: "NGC/M", ic: "IC", sh2: "Sh2", ldn: "LDN/B", star: "Stars" }, chipsOff: "No objects in this category",
+      types: { SNR: "Supernova remnant", "*": "Star", "**": "Double star", HII: "HII region", DN: "Dark nebula", Neb: "Nebula", EmN: "Emission nebula", RfN: "Reflection nebula", PN: "Planetary nebula", OCl: "Open cluster", GCl: "Globular cluster", "Cl+N": "Cluster with nebulosity", "*Ass": "Stellar association", G: "Galaxy", GPair: "Galaxy pair", GGroup: "Galaxy group", Other: "Other object" }, kinds: { mosaic: "Mosaic", snr: "Supernova Remnant" }, soon: "Coming soon", flag: "Switch language to Polski", other: "pl", unit: "px"
     },
     pl: {
       back: "← Portfolio", heading: "Astrofotografia",
@@ -24,30 +23,29 @@
       title: "Astrofotografia | TSN | TheStructureNavigator",
       markers: "Oznaczenia", info: "Info", close: "Zamknij",
       markersOff: "Brak oznaczeń", loadErr: "Nie udało się wczytać galerii.",
-      hd: "Ładowanie pełnej rozdzielczości…", about: "O zdjęciu", equipment: "Sprzęt", size: "Rozmiar", scale: "Skala",
+      hd: "Ładowanie pełnej rozdzielczości…", about: "O zdjęciu", equipment: "Sprzęt", frames: "Klatki", integration: "Łączny czas naświetlania", filter: "Filtr", gain: "Gain", nights: "Noce", night: "Data", size: "Rozmiar", scale: "Skala",
       field: "Pole widzenia", focal: "Ogniskowa", objects: "Obiekty",
       catSize: "rozmiar katalogowy", names: "także",
-      fine: "Pozycje oznaczeń pochodzą ze współrzędnych katalogowych i wskazują przybliżone miejsca, a nie kontury obiektów rozległych.",
+      fine: "Pozycje oznaczeń pochodzą ze współrzędnych katalogowych (chyba że notatka mówi inaczej) i wskazują przybliżone miejsca, a nie kontury obiektów rozległych.",
       verified: "Pozycje oznaczeń zweryfikowano na {n} gwiazdach w kadrze (rms {r} px).",
       noMarkers: "Oznaczenia obiektów nie są dostępne dla tego zdjęcia (brak zweryfikowanego rozwiązania astrometrycznego).",
-      sources: "Źródła", srcCat: "Obiekty: OpenNGC (CC BY-SA 4.0).", srcStar: "52 Cygni: Gaia DR3.",
-      types: { SNR: "Pozostałość po supernowej", "*": "Gwiazda" }, flag: "Switch language to English", other: "en", unit: "px"
+      sources: "Źródła", groups: { ngc: "NGC/M", ic: "IC", sh2: "Sh2", ldn: "LDN/B", star: "Gwiazdy" }, chipsOff: "Brak obiektów w tej kategorii",
+      types: { SNR: "Pozostałość po supernowej", "*": "Gwiazda", "**": "Gwiazda podwójna", HII: "Obszar HII", DN: "Ciemna mgławica", Neb: "Mgławica", EmN: "Mgławica emisyjna", RfN: "Mgławica refleksyjna", PN: "Mgławica planetarna", OCl: "Gromada otwarta", GCl: "Gromada kulista", "Cl+N": "Gromada z mgławicą", "*Ass": "Asocjacja gwiazd", G: "Galaktyka", GPair: "Para galaktyk", GGroup: "Grupa galaktyk", Other: "Inny obiekt" }, kinds: { mosaic: "Mozaika", snr: "Pozostałość po supernowej" }, soon: "Wkrótce", flag: "Switch language to English", other: "en", unit: "px"
     }
   };
 
-  var $ = function (id) { return document.getElementById(id); };
-  var lang = detectLang();
+  var $ = function (id) { return document.getElementById("astro-" + id); };
+  var lang = pageLang();
   var data = null;
   var cur = null;           // bieżące zdjęcie
+  // katalog galerii wyznaczony z adresu tego skryptu (działa w podścieżce i z file://)
+  var base = document.currentScript ? new URL(".", document.currentScript.src).href : new URL("astro/", document.baseURI).href;
   var pushed = false;       // czy wpis w historii zrobiliśmy my
   var lastFocus = null;
 
-  function detectLang() {
-    var s = null;
-    try { s = (localStorage.getItem(STORAGE_KEY) || "").toLowerCase().split("-")[0]; } catch (e) {}
-    if (s === "pl" || s === "en") return s;
-    var l = (navigator.languages && navigator.languages[0]) || navigator.language || "en";
-    return l.toLowerCase().indexOf("pl") === 0 ? "pl" : "en";
+  function url(src) { return base + src; }
+  function pageLang() { // język zarządzany przez assets/js/i18n.js (atrybut <html lang>)
+    return (document.documentElement.lang || "").toLowerCase().indexOf("pl") === 0 ? "pl" : "en";
   }
   function t(k) { return UI[lang][k]; }
   function tr(o) { return (o && (o[lang] || o.en)) || ""; }
@@ -58,49 +56,57 @@
     return e;
   }
 
-  /* ---------- strona i język ---------- */
+  /* ---------- zakładka i język ---------- */
   function applyLang() {
-    document.documentElement.lang = lang;
-    document.title = t("title");
-    document.querySelectorAll("[data-i18n]").forEach(function (n) { n.textContent = t(n.getAttribute("data-i18n")); });
-    var sw = $("lang");
-    sw.innerHTML = "";
-    var b = el("button", "language-switcher__button");
-    b.type = "button";
-    b.setAttribute("aria-label", t("flag"));
-    var img = el("img", "language-switcher__flag");
-    img.src = "../../images/flags/" + t("other") + ".svg";
-    img.alt = "";
-    b.appendChild(img);
-    b.addEventListener("click", function () {
-      lang = t("other");
-      try { localStorage.setItem(STORAGE_KEY, lang); } catch (e) {}
-      applyLang();
-      renderGrid();
-      if (cur) { renderViewerText(); renderInfo(); renderMarkerLabels(); }
-    });
-    sw.appendChild(b);
+    var lead = $("lead");
+    if (lead) lead.textContent = t("lead");
     $("b-markers").textContent = t("markers");
     $("b-info").textContent = t("info");
     $("b-close").setAttribute("aria-label", t("close"));
+  }
+  function onLangChange() {
+    var l = pageLang();
+    if (l === lang) return;
+    lang = l;
+    applyLang();
+    renderGrid();
+    if (cur) { renderViewerText(); buildChips(); renderInfo(); if (selected != null) selectMarker(selected); else showCaption(); }
   }
 
   function renderGrid() {
     var ul = $("grid");
     ul.innerHTML = "";
     if (!data) return;
+    var real = data.photos.filter(function (p) { return !p.placeholder; })[0];
+    var ratio = real ? real.images.thumb.w + " / " + real.images.thumb.h : "3 / 4";
     data.photos.forEach(function (p) {
       var li = el("li");
-      var a = el("a", "card");
-      a.href = "#" + p.id;
+      if (p.placeholder) { // miejsce na kolejne zdjęcie: nieklikalne
+        var ph = el("div", "astro-card astro-ph");
+        ph.style.aspectRatio = ratio;
+        ph.appendChild(el("span", "astro-badge", p.type ? kindName(p) : UI[lang].soon));
+        ph.appendChild(el("i", "astro-ph-ring"));
+        ph.appendChild(el("b", null, p.title ? tr(p.title) : UI[lang].soon));
+        li.appendChild(ph);
+        ul.appendChild(li);
+        return;
+      }
+      var a = el("a", "astro-card");
+      a.setAttribute("data-id", p.id);
+      a.href = "#";
       var im = el("img");
-      im.src = p.images.thumb.src;
+      im.src = url(p.images.thumb.src);
       im.width = p.images.thumb.w;
       im.height = p.images.thumb.h;
       im.loading = "lazy";
       im.decoding = "async";
-      im.alt = tr(p.title);
-      var cap = el("span", null, tr(p.title));
+      im.alt = tr(p.title) + (p.alt_title ? " (" + tr(p.alt_title) + ")" : "");
+      if (p.type) a.appendChild(el("span", "astro-badge", kindName(p)));
+      var cap = el("span", "astro-cap");
+      cap.appendChild(el("b", null, tr(p.title)));
+      if (p.alt_title) cap.appendChild(el("small", "astro-alt", tr(p.alt_title)));
+      var objs = (p.markers || []).filter(function (m) { return m.kind !== "star"; }).map(function (m) { return m.label; });
+      if (objs.length) cap.appendChild(el("small", null, objs.join(" · ")));
       a.appendChild(im);
       a.appendChild(cap);
       li.appendChild(a);
@@ -120,20 +126,31 @@
     canvas.style.width = V.bw + "px";
     canvas.style.height = V.bh + "px";
     V.max = Math.max(3, (cur.images.zoom.w / V.bw) * 1.5);
-    if (!keep) { V.s = 1; V.tx = (V.vw - V.bw) / 2; V.ty = (V.vh - V.bh) / 2; }
+    if (!keep) { var av = avail(); V.s = 1; V.tx = (av.w - V.bw) / 2; V.ty = (av.h - V.bh) / 2; }
     apply();
   }
 
+  // obszar nieprzykryty przez panel Info (prawa strona na desktopie, dół na telefonie)
+  function avail() {
+    var aw = V.vw, ah = V.vh, p = $("info");
+    if (infoOn && p && !p.hidden) {
+      if (p.offsetWidth < V.vw * 0.9) aw = V.vw - p.offsetWidth; else ah = V.vh - p.offsetHeight;
+    }
+    return { w: aw, h: ah };
+  }
+
+  // gdy zdjęcie jest mniejsze niż okno, można je swobodnie przesuwać w jego granicach (nie jest przybite do środka)
   function clamp() {
-    var w = V.bw * V.s, h = V.bh * V.s;
-    V.tx = w <= V.vw ? (V.vw - w) / 2 : Math.min(0, Math.max(V.vw - w, V.tx));
-    V.ty = h <= V.vh ? (V.vh - h) / 2 : Math.min(0, Math.max(V.vh - h, V.ty));
+    var w = V.bw * V.s, h = V.bh * V.s, a = avail();
+    V.tx = w <= a.w ? Math.min(Math.max(V.tx, 0), a.w - w) : Math.min(0, Math.max(a.w - w, V.tx));
+    V.ty = h <= a.h ? Math.min(Math.max(V.ty, 0), a.h - h) : Math.min(0, Math.max(a.h - h, V.ty));
   }
 
   function apply() {
     clamp();
     canvas.style.transform = "translate(" + V.tx + "px," + V.ty + "px) scale(" + V.s + ")";
     canvas.style.setProperty("--inv", String(1 / V.s));
+    scheduleMarkers();
     maybeHD();
   }
 
@@ -143,6 +160,7 @@
     V.tx = px - (px - V.tx) * k;
     V.ty = py - (py - V.ty) * k;
     V.s = ns;
+    if (ns === 1) { var a = avail(); V.tx = (a.w - V.bw) / 2; V.ty = (a.h - V.bh) / 2; }
     apply();
   }
   function zoomBy(f) { zoomAt(V.vw / 2, V.vh / 2, V.s * f); }
@@ -153,7 +171,7 @@
     var dpr = window.devicePixelRatio || 1;
     if (V.bw * V.s * dpr <= cur.images.view.w * 0.9) return;
     V.hd = true;
-    var note = $("hd"), id = cur.id, src = cur.images.zoom.src;
+    var note = $("hd"), id = cur.id, src = url(cur.images.zoom.src);
     note.textContent = t("hd");
     note.hidden = false;
     var pre = new Image();
@@ -161,7 +179,7 @@
       if (cur && cur.id === id) vimg.src = src;
       note.hidden = true;
     };
-    pre.onerror = function () { V.hd = false; note.hidden = true; };
+    pre.onerror = function () { note.hidden = true; }; // bez ponowień
     pre.src = src;
   }
 
@@ -235,6 +253,7 @@
   /* ---------- oznaczenia i panele ---------- */
   var markersOn = false, infoOn = false, selected = null;
 
+  function kindName(p) { return p.type ? (UI[lang].kinds[p.type] || p.type) : ""; }
   function typeName(m) { return UI[lang].types[m.type] || m.type; }
   function sizeText(m) {
     var s = m.size_arcmin;
@@ -242,38 +261,145 @@
     return s[1] && s[1] !== s[0] ? s[0] + "′ × " + s[1] + "′" : s[0] + "′";
   }
 
-  function buildMarkers() {
-    var box = $("markers");
+  var GROUPS = ["ngc", "ic", "sh2", "ldn", "star"];
+  var groupOn = {};          // które kategorie są włączone
+  var els = {};              // indeks znacznika -> element DOM (tylko widoczne w kadrze)
+  var lw = {};               // indeks -> zmierzona szerokość podpisu (px)
+  var rafPending = false;
+
+  function markerCount(g) {
+    return (cur.markers || []).filter(function (m) { return m.g === g; }).length;
+  }
+
+  function buildMarkers() { // dane i chipy; elementy DOM powstają dopiero dla znaczników widocznych w kadrze
+    $("markers").innerHTML = "";
+    els = {};
+    lw = {};
+    groupOn = {};
+    GROUPS.forEach(function (g) { groupOn[g] = markerCount(g) > 0; });
+    buildChips();
+  }
+
+  function buildChips() {
+    var box = $("chips");
     box.innerHTML = "";
-    (cur.markers || []).forEach(function (m, i) {
-      var mk = el("div", "mk" + (m.kind === "star" ? " star" : ""));
-      mk.setAttribute("data-i", i);
-      mk.style.left = m.x * 100 + "%";
-      mk.style.top = m.y * 100 + "%";
-      var inn = el("div", "mk-in");
-      var ring = el("button", "ring");
-      ring.type = "button";
-      ring.setAttribute("aria-label", m.label);
-      ring.addEventListener("keydown", function (e) { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); selectMarker(i); } });
-      inn.appendChild(ring);
-      inn.appendChild(el("span", "lbl", m.label));
-      mk.appendChild(inn);
-      box.appendChild(mk);
+    box.setAttribute("aria-label", t("markers"));
+    GROUPS.forEach(function (g) {
+      var n = cur.markers ? markerCount(g) : 0;
+      var b = el("button", "astro-chip");
+      b.type = "button";
+      b.setAttribute("data-g", g);
+      b.appendChild(document.createTextNode(UI[lang].groups[g]));
+      b.appendChild(el("i", null, String(n)));
+      b.setAttribute("aria-pressed", String(!!groupOn[g]));
+      if (!n) { b.disabled = true; b.title = t("chipsOff"); }
+      b.addEventListener("click", function () { setGroup(g, !groupOn[g]); });
+      box.appendChild(b);
     });
     box.hidden = !markersOn;
   }
-  function renderMarkerLabels() { /* etykiety to nazwy własne (nie tłumaczone), ale podpis i panel zależą od języka */ showCaption(); }
+
+  function setGroup(g, on) {
+    groupOn[g] = on;
+    var b = $("chips").querySelector('[data-g="' + g + '"]');
+    if (b) b.setAttribute("aria-pressed", String(on));
+    if (!on && selected != null && cur.markers[selected].g === g) selectMarker(null);
+    updateMarkers();
+  }
+
+  function createMarker(i) {
+    var m = cur.markers[i];
+    var mk = el("div", "mk" + (m.kind === "star" ? " star" : ""));
+    mk.setAttribute("data-i", i);
+    mk.style.left = m.x * 100 + "%";
+    mk.style.top = m.y * 100 + "%";
+    var inn = el("div", "mk-in");
+    var ring = el("button", "ring");
+    ring.type = "button";
+    ring.setAttribute("aria-label", m.label);
+    ring.addEventListener("keydown", function (e) { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); selectMarker(i); } });
+    inn.appendChild(ring);
+    inn.appendChild(el("span", "lbl", m.label));
+    mk.appendChild(inn);
+    $("markers").appendChild(mk);
+    lw[i] = inn.querySelector(".lbl").offsetWidth; // podpis jest wtedy jeszcze widoczny
+    els[i] = mk;
+    return mk;
+  }
+
+  function scheduleMarkers() {
+    if (rafPending) return;
+    rafPending = true;
+    requestAnimationFrame(function () { rafPending = false; updateMarkers(); });
+  }
+
+  // Znaczniki poza kadrem lub z wyłączonej kategorii nie istnieją w DOM. Podpisy układane zachłannie wg priorytetu
+  // (kolejność w JSON): kolidujący podpis jest ukrywany, a po przybliżeniu robi się dla niego miejsce.
+  function updateMarkers() {
+    if (!cur || !cur.markers) return;
+    var ms = cur.markers, W = V.vw, H = V.vh, margin = 40, placed = [], labels = 0;
+    Object.keys(els).forEach(function (k) { if (!markersOn) { els[k].remove(); delete els[k]; } });
+    if (!markersOn) return;
+    var order = [];
+    if (selected != null) order.push(selected);
+    for (var i = 0; i < ms.length; i++) if (i !== selected) order.push(i);
+    var seen = {}, vis = [];
+    order.forEach(function (i) { // 1) widoczne znaczniki; wszystkie pierścienie są przeszkodami dla podpisów
+      var m = ms[i];
+      var sx = V.tx + m.x * V.bw * V.s, sy = V.ty + m.y * V.bh * V.s;
+      if (!(groupOn[m.g] && sx > -margin && sx < W + margin && sy > -margin && sy < H + margin)) return;
+      seen[i] = true;
+      var half = i === selected ? 17 : 14;
+      placed.push({ x: sx - half, y: sy - half, w: half * 2, h: half * 2 });
+      vis.push({ i: i, m: m, sx: sx, sy: sy });
+    });
+    vis.forEach(function (o) { // 2) podpisy wg priorytetu, z czterema możliwymi pozycjami
+      var i = o.i, m = o.m, sx = o.sx, sy = o.sy;
+      var e = els[i] || createMarker(i);
+      var big = i === selected;
+      var w = big ? m.label.length * 7.6 + 12 : (lw[i] || m.label.length * 6.4 + 12), h = big ? 20 : 16;
+      var gx = big ? 24 : 18, gy = big ? 20 : 15;
+      // pozycje podpisu względem pierścienia: prawo (domyślna), lewo, góra, dół
+      var cand = [
+        { x: sx + gx, y: sy - h / 2, w: w, h: h }, { x: sx - gx - w, y: sy - h / 2, w: w, h: h },
+        { x: sx - w / 2, y: sy - gy - h, w: w, h: h }, { x: sx - w / 2, y: sy + gy, w: w, h: h }
+      ];
+      var pick = -1, spare = -1;
+      for (var k = 0; k < 4; k++) {
+        var r = cand[k];
+        if (placed.some(function (q) { return r.x < q.x + q.w && r.x + r.w > q.x && r.y < q.y + q.h && r.y + r.h > q.y; })) continue;
+        if (spare < 0) spare = k;
+        if (r.x >= 0 && r.y >= 0 && r.x + r.w <= W && r.y + r.h <= H) { pick = k; break; } // wolna i w całości w oknie
+      }
+      if (pick < 0) pick = spare;                 // wolna, ale częściowo poza oknem
+      if (pick < 0 && big) pick = 0;              // wybrany obiekt zawsze ma podpis
+      var ok = pick >= 0 && (big || labels < 120);
+      e.classList.toggle("nolbl", !ok);
+      e.classList.toggle("sel", big);
+      ["r", "l", "t", "b"].forEach(function (c, k) { e.classList.toggle("pl-" + c, ok && k === pick); });
+      if (ok) { placed.push(cand[pick]); labels++; }
+    });
+    Object.keys(els).forEach(function (k) { if (!seen[k]) { els[k].remove(); delete els[k]; } });
+  }
+  function renderMarkerLabels() { showCaption(); }
 
   function setMarkers(on) {
     markersOn = on && !!cur.markers;
     $("b-markers").setAttribute("aria-pressed", String(markersOn));
     $("markers").hidden = !markersOn;
+    $("chips").hidden = !markersOn;
     if (!markersOn) selectMarker(null);
+    updateMarkers();
   }
 
   function selectMarker(i) {
     selected = i == null || !cur.markers ? null : +i;
-    document.querySelectorAll(".mk").forEach(function (n) { n.classList.toggle("sel", +n.getAttribute("data-i") === selected); });
+    updateMarkers();
+    document.querySelectorAll("#astro-info li button").forEach(function (n) {
+      var on = +n.getAttribute("data-i") === selected;
+      n.classList.toggle("sel", on);
+      if (on && infoOn && n.scrollIntoView) n.scrollIntoView({ block: "nearest" });
+    });
     showCaption();
   }
 
@@ -284,6 +410,7 @@
     c.innerHTML = "";
     c.appendChild(el("b", null, m.label));
     var line = [typeName(m)];
+    if (m.mag != null) line.push("V " + m.mag);
     if (m.names && m.names.length) line.push(m.names.join(", "));
     c.appendChild(el("span", null, line.join(" · ")));
     var sz = sizeText(m);
@@ -295,24 +422,49 @@
   function focusMarker(i) {
     var m = cur.markers[i];
     if (!markersOn) setMarkers(true);
+    if (!groupOn[m.g]) setGroup(m.g, true);
     var ns = Math.max(V.s, Math.min(V.max, 3));
+    // środek widocznej części zdjęcia (panel Info zasłania prawą stronę albo dół)
+    var av = avail(), aw = av.w, ah = av.h;
     V.s = ns;
-    V.tx = V.vw / 2 - m.x * V.bw * ns;
-    V.ty = V.vh / 2 - m.y * V.bh * ns;
+    V.tx = aw / 2 - m.x * V.bw * ns;
+    V.ty = ah / 2 - m.y * V.bh * ns;
     apply();
     selectMarker(i);
-    setInfo(false);
+  }
+
+  function fmtDuration(sec) {
+    var h = Math.floor(sec / 3600), m = Math.floor(sec % 3600 / 60), s = sec % 60, out = [];
+    if (h) out.push(h + " h");
+    if (m) out.push(m + " min");
+    if (s || !out.length) out.push(s + " s");
+    return out.join(" ");
+  }
+  function fmtNights(n) { // "4–5 listopada 2026" / "4–5 November 2026"
+    function d(x) { var p = x.split("-"); return new Date(Date.UTC(+p[0], +p[1] - 1, +p[2])); }
+    var f = new Intl.DateTimeFormat(lang === "pl" ? "pl-PL" : "en-GB", { day: "numeric", month: "long", year: "numeric", timeZone: "UTC" });
+    var a = d(n[0]), b = d(n[n.length - 1]);
+    return n.length > 1 && f.formatRange ? f.formatRange(a, b) : f.format(a);
   }
 
   function renderInfo() {
     var box = $("info");
     box.innerHTML = "";
     box.appendChild(el("h3", null, tr(cur.title)));
+    if (cur.alt_title) box.appendChild(el("p", "astro-alt", tr(cur.alt_title)));
     box.appendChild(el("p", null, tr(cur.description)));
     box.appendChild(el("h4", null, t("about")));
     var dl = el("dl");
     function row(k, v) { if (v) { dl.appendChild(el("dt", null, k)); dl.appendChild(el("dd", null, v)); } }
     row(t("equipment"), cur.equipment);
+    var q = cur.acq;
+    if (q) { // dane ekspozycji z nagłówka FITS / konfiguracji
+      if (q.frames) row(t("frames"), q.frames + (q.exposure_s ? " × " + q.exposure_s + " s" : ""));
+      if (q.total_s) row(t("integration"), fmtDuration(q.total_s) + " (" + q.total_s + " s)");
+      row(t("filter"), q.filter);
+      if (q.gain != null) row(t("gain"), String(q.gain));
+      if (q.nights && q.nights.length) row(q.nights.length > 1 ? t("nights") : t("night"), fmtNights(q.nights));
+    }
     row(t("size"), cur.width + " × " + cur.height + " px");
     row(t("scale"), cur.scale_arcsec_px + "″/px");
     row(t("field"), cur.fov_deg[0] + "° × " + cur.fov_deg[1] + "°");
@@ -321,26 +473,37 @@
 
     if (cur.markers) {
       box.appendChild(el("h4", null, t("objects")));
-      var ul = el("ul");
-      cur.markers.forEach(function (m, i) {
-        var li = el("li"), b = el("button");
-        b.type = "button";
-        b.appendChild(el("b", null, m.label));
-        var sub = [typeName(m)].concat(m.names || []);
-        var sz = sizeText(m);
-        if (sz) sub.push(sz);
-        b.appendChild(el("small", null, sub.join(" · ")));
-        b.addEventListener("click", function () { focusMarker(i); });
-        li.appendChild(b);
-        ul.appendChild(li);
+      GROUPS.forEach(function (g) {
+        var idx = [];
+        cur.markers.forEach(function (m, i) { if (m.g === g) idx.push(i); });
+        if (!idx.length) return;
+        var det = el("details", "astro-grp");
+        det.open = true;
+        det.appendChild(el("summary", null, UI[lang].groups[g] + " · " + idx.length));
+        var ul = el("ul");
+        idx.forEach(function (i) {
+          var m = cur.markers[i], li = el("li"), b = el("button");
+          b.type = "button";
+          b.appendChild(el("b", null, m.label));
+          var sub = [typeName(m)];
+          if (m.mag != null) sub.push("V " + m.mag);
+          sub = sub.concat(m.names || []);
+          var sz = sizeText(m);
+          if (sz) sub.push(sz);
+          b.appendChild(el("small", null, sub.join(" · ")));
+          if (m.note) b.appendChild(el("small", "astro-note", m.note));
+          b.setAttribute("data-i", i);
+          b.addEventListener("click", function () { focusMarker(i); });
+          li.appendChild(b);
+          ul.appendChild(li);
+        });
+        det.appendChild(ul);
+        box.appendChild(det);
       });
-      box.appendChild(ul);
       var v = cur.validation || {};
       box.appendChild(el("p", "fine", t("fine")));
       if (v.matched) box.appendChild(el("p", "fine", t("verified").replace("{n}", v.matched).replace("{r}", v.rms_px)));
-      var src = [t("srcCat")];
-      if (cur.markers.some(function (m) { return m.kind === "star"; })) src.push(t("srcStar"));
-      box.appendChild(el("p", "fine", t("sources") + ": " + src.join(" ")));
+      if (cur.credits && cur.credits.length) box.appendChild(el("p", "fine", t("sources") + ": " + cur.credits.join("; ") + "."));
     } else {
       box.appendChild(el("p", "fine", t("noMarkers")));
     }
@@ -351,16 +514,21 @@
     $("info").hidden = !on;
     $("b-info").setAttribute("aria-pressed", String(on));
     showCaption();
+    if (cur && V.bw) apply(); // granice przesuwania zależą od tego, czy panel zasłania część okna
   }
 
   function renderViewerText() {
-    $("v-title").textContent = tr(cur.title);
+    var vt = $("v-title");
+    vt.textContent = "";
+    if (cur.type) vt.appendChild(el("span", "astro-badge", kindName(cur)));
+    vt.appendChild(document.createTextNode(tr(cur.title)));
+    if (cur.alt_title) vt.appendChild(el("span", "astro-alt-inline", " · " + tr(cur.alt_title)));
     var bm = $("b-markers");
     bm.textContent = t("markers");
     bm.disabled = !cur.markers;
     bm.title = cur.markers ? "" : t("markersOff");
     $("b-info").textContent = t("info");
-    vimg.alt = tr(cur.title);
+    vimg.alt = tr(cur.title) + (cur.alt_title ? " (" + tr(cur.alt_title) + ")" : "");
   }
 
   /* ---------- otwieranie / zamykanie ---------- */
@@ -373,37 +541,35 @@
     cur = p;
     V.hd = false;
     selected = null;
-    vimg.src = p.images.view.src;
+    vimg.src = url(p.images.view.src);
     vimg.width = p.images.view.w;
     vimg.height = p.images.view.h;
     $("hd").hidden = true;
     v.hidden = false;
-    document.body.classList.add("lock");
+    document.body.classList.add("astro-lock");
     renderViewerText();
     buildMarkers();
     setMarkers(false); // oznaczenia domyślnie wyłączone
     renderInfo();
     setInfo(false);
     layout(false);
-    $("b-close").focus();
+    hideUI();
+    stage.focus({ preventScroll: true });
   }
 
   function hideViewer() {
     $("viewer").hidden = true;
-    document.body.classList.remove("lock");
+    document.body.classList.remove("astro-lock");
     vimg.removeAttribute("src");
     cur = null;
     if (lastFocus && lastFocus.focus) lastFocus.focus();
   }
 
   function closeViewer() {
-    if (location.hash) {
-      if (pushed) { pushed = false; history.back(); }
-      else { history.replaceState(null, "", location.pathname + location.search); hideViewer(); }
-    } else hideViewer();
+    if (pushed) { pushed = false; history.back(); } // popstate zamknie podgląd
+    else hideViewer();
   }
-
-  function onHash() { openPhoto(decodeURIComponent(location.hash.slice(1))); }
+  function onPop() { if (cur && !$("viewer").hidden) { pushed = false; hideViewer(); } }
 
   function onKey(e) {
     if ($("viewer").hidden) return;
@@ -428,9 +594,33 @@
     if (k !== "Tab") e.preventDefault();
   }
 
+  /* ---------- pasek i zoom widoczne tylko po ruchu kursora (lub dotknięciu) ---------- */
+  var idleTimer = null;
+  function sleepUI() {
+    var v = $("viewer");
+    if (v.querySelector(".vbar:hover, .zoomctl:hover, .vbar:focus-within, .zoomctl:focus-within")) { wakeUI(); return; }
+    v.classList.add("astro-idle");
+  }
+  function wakeUI() {
+    $("viewer").classList.remove("astro-idle");
+    clearTimeout(idleTimer);
+    idleTimer = setTimeout(sleepUI, 2500);
+  }
+  function hideUI() { clearTimeout(idleTimer); $("viewer").classList.add("astro-idle"); }
+
   /* ---------- start ---------- */
+  var loaded = false;
+  function load() { // miniatury ładują się dopiero po wejściu w zakładkę (lazy + ukryty kontener)
+    if (loaded) return;
+    loaded = true;
+    if (window.ASTRO_GALLERY) { data = window.ASTRO_GALLERY; renderGrid(); }
+    else $("grid").replaceChildren(el("li", null, t("loadErr")));
+  }
+
   function init() {
+    if (!document.getElementById("astro-tab")) return;
     stage = $("stage"); canvas = $("canvas"); vimg = $("v-img");
+    lang = pageLang();
     applyLang();
     stage.addEventListener("pointerdown", onDown);
     stage.addEventListener("pointermove", onMove);
@@ -444,15 +634,23 @@
     $("b-markers").addEventListener("click", function () { setMarkers(!markersOn); });
     $("b-info").addEventListener("click", function () { setInfo(!infoOn); });
     $("b-close").addEventListener("click", closeViewer);
+    ["pointermove", "pointerdown", "keydown"].forEach(function (ev) { $("viewer").addEventListener(ev, wakeUI); });
     document.addEventListener("keydown", onKey);
     window.addEventListener("resize", function () { if (cur) layout(V.s > 1); });
-    window.addEventListener("hashchange", onHash);
-    $("grid").addEventListener("click", function (e) { if (e.target.closest("a.card")) pushed = true; });
+    window.addEventListener("popstate", onPop);
+    new MutationObserver(onLangChange).observe(document.documentElement, { attributes: true, attributeFilter: ["lang"] });
 
-    fetch("data/gallery.json")
-      .then(function (r) { if (!r.ok) throw new Error(r.status); return r.json(); })
-      .then(function (j) { data = j; renderGrid(); if (location.hash) onHash(); })
-      .catch(function () { $("grid").replaceWith(Object.assign(el("p", "lead", t("loadErr")))); });
+    $("grid").addEventListener("click", function (e) {
+      var a = e.target.closest("a.astro-card");
+      if (!a) return;
+      e.preventDefault();
+      history.pushState({ astro: a.getAttribute("data-id") }, "");
+      pushed = true;
+      openPhoto(a.getAttribute("data-id"));
+    });
+    document.querySelectorAll('.filter-button-group button[data-filter=".gal_astro"]').forEach(function (b) {
+      b.addEventListener("click", load);
+    });
   }
 
   if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", init);
