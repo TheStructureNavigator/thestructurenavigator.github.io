@@ -38,6 +38,7 @@
     <link rel="stylesheet" href="assets/css/portfolio/responsive.css">
     <!-- Custom CSS -->
     <link rel="stylesheet" href="assets/css/portfolio/custom.css">
+    <link rel="stylesheet" href="astro/astro.css">
 	<script src="assets/js/portfolio/modernizr.js"></script>
     <script type="application/ld+json">
       {
@@ -91,14 +92,13 @@
         <a class="navbar-brand js-scroll-trigger" href="#page-top">
 			<img loading="eager" decoding="async" class="img-fluid" src="images/portfolio/icon_white.webp" alt="TheStructureNavigator logo" style="width: 80px; height: auto;" />
 		</a>
-        <div class="language-switcher language-switcher--corner" aria-label="Language switcher"></div>
         <button class="navbar-toggler navbar-toggler-right" type="button" data-toggle="collapse" data-target="#navbarResponsive" aria-controls="navbarResponsive" aria-expanded="false" aria-label="Toggle navigation">
           <i class="fa fa-bars"></i>
         </button>
         <div class="collapse navbar-collapse" id="navbarResponsive">
           <ul class="navbar-nav text-uppercase ml-auto">
             <li class="nav-item">
-              <a class="nav-link" href="core.html">&larr; Return to Core</a>
+              <a class="nav-link core-link" href="core.html" title="Return to Core"><svg class="core-icon" viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2.5 21h19"/><path d="M5 21V3h14v18"/><path d="M5 3l9.5 2v14L5 21z"/><circle cx="12" cy="12.5" r="0.7" fill="currentColor"/></svg><span class="core-label sr-only">Return to Core</span></a>
             </li>
             <li class="nav-item">
               <a class="nav-link js-scroll-trigger active" href="#home">Home</a>
@@ -106,8 +106,9 @@
             <li class="nav-item">
               <a class="nav-link js-scroll-trigger" href="#services">Landscape</a>
             </li>
-            <li class="nav-item">
+            <li class="nav-item nav-dropdown">
               <a class="nav-link js-scroll-trigger" href="#portfolio">Projects</a>
+              <ul class="nav-submenu" id="navProjectsMenu"></ul>
             </li>
             <li class="nav-item">
               <a class="nav-link" href="core.html#about">About</a>
@@ -129,9 +130,9 @@
 						<div class="container">
 							<div class="row">
 								<div class="col-md-8 col-lg-8 slider-inner">
-									<h1 class="big animated">Websites, CRM, and Real Estate Integrations</h1>
-									<p class="animated">I build and maintain a website platform and a CRM system for a real estate franchise network. I create integrations with international property portals and tools so data flows between website, CRM, and listings are automated, consistent, and ready to scale.</p>
-									<!-- <a class="btn-new from-middle animated" href="#">Download cv</a> -->
+									<h1 class="big animated">INVESTMENT</h1>
+									<p class="animated">An integrated technology platform for a real estate franchise network. It connects the CRM system, websites, domestic and international listing portals, and partner agencies, automating data exchange and listing management across the ecosystem.</p>
+								<a class="hero-project-link js-scroll-trigger" href="#portfolio" data-project-filter=".gal_realestate">View project</a>
 								</div>
 							</div>
 						</div>
@@ -145,9 +146,9 @@
 						<div class="container">
 							<div class="row">
 								<div class="col-md-8 col-lg-8 slider-inner">
-									<h1 class="big animated">A Knowledge Hub at the Core of Team Work</h1>
-									<p class="animated">I design and develop a section-based knowledge hub that organizes processes, standards, and decisions. It serves as a central operational workspace that supports onboarding, delivery quality, and fast access to key information.</p>
-									<!-- <a class="btn-new from-middle animated" href="#">Download cv</a> -->
+									<h1 class="big animated">KNOWLEDGE CENTER</h1>
+									<p class="animated">An integrated platform of business applications for managing processes, knowledge, and company operations. Its modular architecture brings independent systems, shared services, and process automation into a single technology ecosystem.</p>
+								<a class="hero-project-link js-scroll-trigger" href="#portfolio" data-project-filter=".gal_knowledge">View project</a>
 								</div>
 							</div>
 						</div>
@@ -161,9 +162,9 @@
 						<div class="container">
 							<div class="row">
 								<div class="col-md-8 col-lg-8 slider-inner">
-									<h1 class="big animated">Algebraic Processes and Knowledge Spaces</h1>
-									<p class="animated">I develop a research and project domain around algebraic processes, structural modeling, and knowledge spaces. I combine mathematics, systems engineering, and automation to build frameworks for analyzing complex problems.</p>
-									<!-- <a class="btn-new from-middle animated" href="#">Download cv</a> -->
+									<h1 class="big animated">ALGEBRA OF KNOWLEDGE SPACES</h1>
+									<p class="animated">An exploration of algebraic models of processes, structures, and knowledge spaces. It combines mathematics, systems theory, and computer science and applies the resulting ideas to the architecture of KnowledgeCenter.</p>
+								<a class="hero-project-link js-scroll-trigger" href="#portfolio" data-project-filter=".gal_research">View project</a>
 								</div>
 							</div>
 						</div>
@@ -177,8 +178,9 @@
 						<div class="container">
 							<div class="row">
 								<div class="col-md-8 col-lg-8 slider-inner">
-									<h1 class="big animated">Observational Astronomy & Astrophotography</h1>
-									<p class="animated">I develop this area at the intersection of observational astronomy, astrophotography, data analysis, and custom software tools that support planning, acquisition, and processing of observational sessions.</p>
+									<h1 class="big animated">OBSERVATIONAL ASTRONOMY</h1>
+									<p class="animated">An exploration of observational astronomy through astrophotography, image processing, and analysis of sky data. The work includes developing custom tools and investigating ways to make astrometric and photometric measurements.</p>
+								<a class="hero-project-link js-scroll-trigger" href="#portfolio" data-project-filter=".gal_astronomy">View project</a>
 								</div>
 							</div>
 						</div>
@@ -192,8 +194,8 @@
     <div id="services" class="section lb">
         <div class="container">
             <div class="section-title text-center">
-                <h3>Navigating My Work Landscape</h3>
-                <p>This journey takes me through different areas of focus, where I apply my skills and continuously learn to provide effective solutions.</p>
+                <h3>Areas of Work</h3>
+                <p>Technology, data analysis, mathematics and systems development — from theory to practical applications.</p>
             </div><!-- end title -->
 
             <div class="row">
@@ -203,9 +205,9 @@
 							<div class="ser-icon">
 								<img loading="lazy" decoding="async" src="images/portfolio/app-development.png" alt="App Icon" style="width: 70px; height: auto;" />
 							</div>
-							<h2>Software Engineering & System Architecture</h2>
+							<h2>Software Engineering</h2>
 						</div>
-						<p>Design and development of web applications, backend systems, databases, and integrations that connect data, tools, and business processes into scalable digital solutions.</p>
+						<p>Web applications, system architecture, databases and integrations.</p>
 					</div>
                 </div><!-- end col -->
 				<div class="col-md-4">
@@ -214,9 +216,9 @@
 							<div class="ser-icon">
 								<img loading="lazy" decoding="async" src="images/portfolio/dashboard.png" alt="Data Icon" style="width: 70px; height: auto;" />
 							</div>
-							<h2>Data Analysis, Lean & Process Optimization</h2>
+							<h2>Process Analysis &amp; Optimization</h2>
 						</div>
-						<p>Interested in applying data-driven methods for process analysis and optimization, with a focus on Lean, Six Sigma, and other methodologies.</p>
+						<p>Data analysis, Lean, Six Sigma and process improvement.</p>
 					</div>
                 </div><!-- end col -->
 				<div class="col-md-4">
@@ -225,9 +227,9 @@
 							<div class="ser-icon">
 								<img loading="lazy" decoding="async" src="images/portfolio/mathematical.png" alt="Numerical Icon" style="width: 70px; height: auto;" />
 							</div>
-							<h2>Simulation Modeling & Numerical Methods</h2>
+							<h2>Modeling &amp; Simulation</h2>
 						</div>
-						<p>Focused on practical applications of simulation modeling, optimization, numerical methods, mathematical models, and computational approaches used to solve real-world problems.</p>
+						<p>Mathematical models, simulation, optimization and numerical methods.</p>
 					</div>
                 </div><!-- end col -->
                 <div class="col-md-4">
@@ -236,20 +238,20 @@
 							<div class="ser-icon">
 								<img loading="lazy" decoding="async" src="images/portfolio/automation.png" alt="Automation Icon" style="width: 70px; height: auto;" />
 							</div>
-							<h2>Process Automation & AI</h2>
+							<h2>Automation &amp; AI</h2>
 						</div>
-        <p>Driven by a passion for automating processes and utilizing AI to enhance efficiency across various business areas, improving operations and enabling smarter decision-making.</p>
+        <p>Process automation, artificial intelligence and decision-support systems.</p>
 					</div>
                 </div><!-- end col -->
 				<div class="col-md-4">
                     <div class="services-inner-box">
 						<div class="service-head">
 							<div class="ser-icon">
-								<img loading="lazy" decoding="async" src="images/portfolio/astrophoto.png" alt="Astrophotography Icon" style="width: 70px; height: auto;" />
+								<img loading="lazy" decoding="async" src="images/portfolio/astronomy.svg" alt="Astronomy Icon" style="width: 70px; height: auto;" />
 							</div>
-							<h2>Observational Astronomy & Astrophotography</h2>
+							<h2>Observational Astronomy &amp; Astrophotography</h2>
 						</div>
-						<p>An area of interest focused on astronomical observations, astrophotography, observational data analysis, and building my own tools to support planning and carrying out observation sessions.</p>
+						<p>Observation planning, astrophotography, image processing and astrometry.</p>
 					</div>
                 </div><!-- end col -->
 				<div class="col-md-4">
@@ -258,9 +260,9 @@
 							<div class="ser-icon">
 								<img loading="lazy" decoding="async" src="images/portfolio/venn-diagram.png" alt="Mathematics Icon" style="width: 70px; height: auto;" />
 							</div>
-							<h2>Mathematics & Process Algebra</h2>
+							<h2>Mathematics &amp; Algebra</h2>
 						</div>
-						<p>Exploring mathematical structures, process algebra, graph theory, optimization, and abstract models used to describe, analyze, and improve complex systems and business processes.</p>
+						<p>Mathematical structures, process algebra, graph theory and abstract models.</p>
 					</div>
                 </div><!-- end col -->
             </div><!-- end row -->
@@ -297,7 +299,7 @@
 			<div class="realestate-tab" id="realestate-tab">
 				<div class="realestate-top-left">
 					<p class="realestate-lead">
-						CREATOR AND MAINTAINER OF WEBSITE PLATFORM FOR A REAL ESTATE FRANCHISE NETWORK AND CUSTOMER RELATIONSHIP MANAGEMENT SYSTEM (CRM)
+						ARCHITECT OF THE TECHNOLOGY AND SOLUTIONS FOR THE INVESTMENT NIERUCHOMOŚCI NETWORK
 					</p>
 				</div>
 				<div class="realestate-top-right">
@@ -470,7 +472,7 @@
 
 				<div class="knowledge-tab-two-col">
 					<div class="knowledge-tab-col">
-						<p class="knowledge-tab-subtitle">Objectives</p>
+						<p class="knowledge-tab-subtitle">Operational Objectives</p>
 						<ul class="knowledge-tab-list">
 							<li>Create one place for collecting, structuring, and sharing operational knowledge.</li>
 							<li>Replace scattered files and local tools with consistent digital workflows.</li>
@@ -480,7 +482,7 @@
 						</ul>
 					</div>
 					<div class="knowledge-tab-col">
-						<p class="knowledge-tab-subtitle">Philosophy</p>
+						<p class="knowledge-tab-subtitle">Design Philosophy</p>
 						<p class="knowledge-tab-text">
 							In KnowledgeCenter, the starting point is people and their everyday work.
 							The tools are designed to adapt to users, not force extra tasks.
@@ -502,7 +504,7 @@
 					<div class="knowledge-tab-col">
 						<p class="knowledge-tab-subtitle">Innovation</p>
 						<p class="knowledge-tab-text">
-							This is not only digitalization, but organizational innovation that improves information flow, collaboration, and sustainable improvement across the company.
+							KnowledgeCenter combines process automation, data integration, and in-house tool development in a unified environment that evolves with the organization’s needs.
 						</p>
 					</div>
 				</div>
@@ -546,6 +548,10 @@
 					</a>
 				</div>
 				<div class="knowledge-tab-divider"></div>
+				<div class="knowledge-savings">
+					<p class="knowledge-savings-metric"><strong class="knowledge-savings-amount">3,000+</strong> <span class="knowledge-savings-unit">labor hours per year</span></p>
+					<p class="knowledge-savings-caption">Estimated savings in operational processes covered by deployed KnowledgeCenter solutions.</p>
+				</div>
 				<p class="knowledge-tab-text">
 					<strong>KnowledgeCenter already reduces more than 3,000 labor hours per year compared with previous process execution, by improving and accelerating the same operational workflows.</strong>
 					<strong>Estimated based on process time reductions across implemented workflows.</strong>
@@ -565,12 +571,13 @@
 						An important part of this work is the use of computational methods and the development of custom tools supporting the entire observational workflow from target selection and visibility analysis to session planning, data acquisition, organization, and processing.
 					</p>
 					<p class="astronomy-tab-note">
-						The area is developed alongside practical observations and serves as an experimental space at the intersection of <strong>astronomy, mathematics, data analysis, and software engineering</strong>.
+						This area develops alongside hands-on observations, bringing together astronomy, mathematics, data analysis, and software engineering. The next step is to explore how to use our own observations for astrometric and photometric measurements.
 					</p>
 				</div>
 				<div class="astronomy-tab-visual">
 					<img loading="lazy" decoding="async" src="images/portfolio/TSN_DSS_logo_transparent.svg" alt="TSN DSS logo" class="astronomy-tab-logo" />
 				</div>
+				<ul class="astro-grid" id="astro-grid"></ul>
 			</div>
 
 			</div>
@@ -579,6 +586,7 @@
 
     <div class="copyrights">
         <div class="container">
+            <div class="language-switcher language-switcher--footer" aria-label="Language switcher"></div>
             <div class="footer-distributed">
                 <div class="footer-left">
                     <p class="footer-company-name"><img src="images/portfolio/icon_white.webp" alt="" class="footer-logo" aria-hidden="true" /> Przemysław Szymoniak | TSN | <span class="brand-case">TheStructureNavigator</span> | 2023 - <span id="portfolio-actual-year"></span></p>
@@ -586,6 +594,35 @@
             </div>
         </div><!-- end container -->
     </div><!-- end copyrights -->
+
+    <!-- Astrophotography viewer -->
+    <div id="astro-viewer" role="dialog" aria-modal="true" aria-labelledby="astro-v-title" hidden>
+      <div class="vbar">
+        <h2 id="astro-v-title"></h2>
+        <div class="astro-chips" id="astro-chips" role="group" aria-label="Marker categories" hidden></div>
+        <div class="vbtns">
+          <button type="button" id="astro-b-markers" aria-pressed="false"></button>
+          <button type="button" id="astro-b-info" aria-pressed="false"></button>
+          <button type="button" id="astro-b-close" aria-label="Close">&times;</button>
+        </div>
+      </div>
+      <div class="vbody">
+        <div class="stage" id="astro-stage" tabindex="-1">
+          <div class="canvas" id="astro-canvas">
+            <div class="parts" id="astro-parts"></div>
+            <img id="astro-v-img" alt="" draggable="false" decoding="async">
+            <div class="markers" id="astro-markers"></div>
+            <div class="tiles" id="astro-tiles"></div>
+          </div>
+          <div class="zoomctl">
+            <button type="button" id="astro-z-fit" aria-label="Fit">&#x2922;</button>
+          </div>
+          <div class="hd" id="astro-hd" hidden></div>
+          <div class="caption" id="astro-caption" hidden></div>
+        </div>
+        <aside class="info" id="astro-info" hidden></aside>
+      </div>
+    </div>
 
     <a href="#" id="scroll-to-top" class="dmtop global-radius"><i class="fa fa-angle-up"></i></a>    <!-- ALL JS FILES -->
     <script src="assets/js/portfolio/all.js"></script>
@@ -597,6 +634,8 @@
     <!-- ALL PLUGINS -->
     <script src="assets/js/portfolio/custom.js"></script>
     <script src="assets/js/core/i18n.js"></script>
+    <script src="astro/data/gallery.js"></script>
+    <script src="astro/astro.js"></script>
     <script>
       document.getElementById('portfolio-actual-year').textContent = new Date().getFullYear();
 
@@ -636,6 +675,27 @@
             }
           });
         });
+      })();
+
+      (function () {
+        // Rozwijane menu "Projects": pozycje = zakładki galerii (te same etykiety, PL/EN), klik przełącza zakładkę
+        var menu = document.getElementById('navProjectsMenu');
+        var buttons = document.querySelectorAll('.filter-button-group button[data-filter]');
+        if (!menu || !buttons.length) return;
+        buttons.forEach(function (btn) {
+          var li = document.createElement('li');
+          var a = document.createElement('a');
+          a.href = '#portfolio';
+          a.className = 'js-scroll-trigger';
+          a.addEventListener('click', function () { btn.click(); });
+          li.appendChild(a);
+          menu.appendChild(li);
+        });
+        function sync() {
+          Array.prototype.forEach.call(menu.children, function (li, i) { li.firstChild.textContent = buttons[i].textContent.trim(); });
+        }
+        sync();
+        new MutationObserver(function () { setTimeout(sync, 0); }).observe(document.documentElement, { attributes: true, attributeFilter: ['lang'] });
       })();
 
       (function () {

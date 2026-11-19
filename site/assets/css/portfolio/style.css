@@ -3798,6 +3798,40 @@ body.politics_version .knowledge-integration-logo-img {
     filter: none;
 }
 
+body.politics_version .knowledge-savings {
+    margin: 0 0 0.85rem;
+    padding: 1rem clamp(0.75rem, 3vw, 1.5rem);
+    border: 1px solid rgba(110, 128, 146, 0.28);
+    border-radius: 6px;
+    background: rgba(255, 255, 255, 0.04);
+}
+
+body.politics_version .knowledge-savings-metric {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: center;
+    align-items: baseline;
+    gap: 0.25rem 0.55rem;
+    margin: 0 0 0.4rem;
+    color: rgba(236, 243, 250, 0.96);
+    font-size: 1rem;
+    line-height: 1.2;
+}
+
+body.politics_version .knowledge-savings-amount {
+    font-size: clamp(1.85rem, 4vw, 2.6rem);
+    line-height: 1;
+    white-space: nowrap;
+}
+
+body.politics_version .knowledge-savings-caption {
+    max-width: 55ch;
+    margin: 0 auto;
+    color: rgba(216, 225, 235, 0.8);
+    font-size: 0.88rem;
+    line-height: 1.5;
+}
+
 body.politics_version .knowledge-tab-image-wrap {
     margin-top: 0.85rem;
     border: 1px solid rgba(110, 128, 146, 0.28);

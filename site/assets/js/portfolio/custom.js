@@ -7,12 +7,20 @@
 
 	
 	// Smooth scrolling using jQuery easing
-	  $('a.js-scroll-trigger[href*="#"]:not([href="#"])').click(function() {
+	  $(document).on('click', 'a.js-scroll-trigger[href*="#"]:not([href="#"])', function() {
 		if (location.pathname.replace(/^\//, '') == this.pathname.replace(/^\//, '') && location.hostname == this.hostname) {
 		  var target = $(this.hash);
 		  target = target.length ? target : $('[name=' + this.hash.slice(1) + ']');
 		  var topOffset = this.hash === '#portfolio' ? 90 : 54;
 		  if (target.length) {
+			var projectFilter = this.getAttribute('data-project-filter');
+			if (projectFilter) {
+			  var projectButton = target[0].querySelector('.filter-button-group button[data-filter="' + projectFilter + '"]');
+			  if (projectButton) {
+				projectButton.click();
+				projectButton.focus({ preventScroll: true });
+			  }
+			}
 			$('html, body').animate({
 			  scrollTop: (target.offset().top - topOffset)
 			}, 1000, "easeInOutExpo");
@@ -22,7 +30,7 @@
 	  });
 	
     // Closes responsive menu when a scroll trigger link is clicked
-	  $('.js-scroll-trigger').click(function() {
+	  $(document).on('click', '.js-scroll-trigger', function() {
 		$('.navbar-collapse').collapse('hide');
 	  });
 
@@ -81,22 +89,47 @@
   
 	$(document).ready(function(){			
 		$('.ct-slick-homepage').on('init', function(event, slick){
-			$('.animated').addClass('activate fadeInUp');
+			$('.animated').addClass('activate fadeIn');
 		});		
+
+		// kropki w każdym panelu: 4 strony, aktywna podświetlona
+		(function () {
+			var $home = $('.ct-slick-homepage');
+			var $items = $home.find('.item');
+			$items.each(function () {
+				var $dots = $('<div class="hero-dots" role="tablist"></div>');
+				$items.each(function (i) {
+					$dots.append($('<button type="button" role="tab" data-hero-dot="' + i + '" aria-label="' + (i + 1) + '/' + $items.length + '"></button>'));
+				});
+				$(this).find('.slider-inner').append($dots);
+			});
+			$home.on('click', '[data-hero-dot]', function () {
+				$home.slick('slickGoTo', parseInt($(this).attr('data-hero-dot'), 10));
+			});
+			function mark(i) {
+				$home.find('[data-hero-dot]').removeClass('is-active').attr('aria-selected', 'false')
+					.filter('[data-hero-dot="' + i + '"]').addClass('is-active').attr('aria-selected', 'true');
+			}
+			$home.on('init', function () { mark(0); });
+			$home.on('beforeChange', function (e, slick, cur, next) { mark(next); });
+		})();
 
 		$('.ct-slick-homepage').slick({
 			autoplay: false,
 			autoplaySpeed: 3000,
+			fade: true,
+			cssEase: 'ease',
+			speed: 0,
 			pauseOnHover: false
 		});			
 		
 		$('.ct-slick-homepage').on('afterChange', function(event, slick, currentSlide) {
 		  $('.animated').removeClass('off');
-		  $('.animated').addClass('activate fadeInUp');
+		  $('.animated').addClass('activate fadeIn');
 		});		
 
 		$('.ct-slick-homepage').on('beforeChange', function(event, slick, currentSlide) {
-		  $('.animated').removeClass('activate fadeInUp');
+		  $('.animated').removeClass('activate fadeIn');
 		  $('.animated').addClass('off');
 		});
 	});
@@ -115,8 +148,7 @@
     });
 
 	// Gallery Filter
-        var Container = $('.container');
-        Container.imagesLoaded(function () {
+        $(function () {
             var $grid = $('.gallery-list').isotope({
                 itemSelector: '.gallery-grid'
             });
