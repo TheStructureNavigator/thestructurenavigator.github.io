@@ -198,3 +198,33 @@ body.politics_version #portfolio .projects-tree-connector .connector-branch-cent
 #astro-tab .astro-card .astro-cap small.astro-alt { margin-top: .05rem; color: rgba(225, 234, 244, .78); font-size: .82rem; letter-spacing: .04em; font-style: italic; }
 #astro-viewer .vbar h2 .astro-alt-inline { color: var(--astro-dim); font-weight: 400; }
 #astro-viewer .info p.astro-alt { margin: -.15rem 0 .6rem; color: var(--astro-dim); font-style: italic; }
+
+/* przycisk wyrównania działa jednym kliknięciem/dotknięciem także, gdy pasek jest akurat schowany */
+#astro-viewer.astro-idle .zoomctl { pointer-events: auto; }
+
+/* przy otwartym panelu Info przycisk wyrównania stoi obok niego (desktop) albo nad nim (telefon), a nie pod nim */
+#astro-viewer.astro-info-open .zoomctl { right: calc(min(23rem, 100%) + 0.7rem); }
+@media (max-width: 640px) { #astro-viewer.astro-info-open .zoomctl { right: 0.7rem; bottom: calc(55% + 0.6rem); } }
+
+/* kompozycja: podpisy kafelków (faza, oświetlenie, data) i lista zdjęć w panelu Info */
+#astro-viewer .tiles { position: absolute; inset: 0; pointer-events: none; }
+#astro-viewer .tile-cap { position: absolute; width: 0; height: 0; }
+#astro-viewer .tile-cap-in { position: absolute; left: 0; bottom: 0; white-space: nowrap; transform-origin: 0 100%;
+  transform: scale(var(--inv, 1)) translate(16px, -14px); text-shadow: 0 0 6px #000, 0 0 12px #000; }
+#astro-viewer .tile-cap-in b { display: block; font-weight: 500; font-size: 15px; line-height: 1.3; color: rgba(236, 243, 250, .95); }
+#astro-viewer .tile-cap-in small { display: block; font-size: 12px; color: var(--astro-dim); }
+@media (max-width: 640px) { #astro-viewer .tile-cap-in b { font-size: 12px; } #astro-viewer .tile-cap-in small { font-size: 10px; } }
+#astro-viewer .info ul.astro-tiles-list li { padding: .5rem 0; border-bottom: 1px solid var(--astro-line); }
+#astro-viewer .info ul.astro-tiles-list li b { display: block; font-weight: 500; }
+#astro-viewer .info ul.astro-tiles-list li small { display: block; color: var(--astro-dim); font-size: .78rem; }
+
+/* wszystkie karty kwadratowe: zdjęcie wpisane w kadr (szersze/wyższe dostaje czarne pasy), podpis leży na dole */
+#astro-tab .astro-card:not(.astro-ph) { aspect-ratio: 1 / 1; background: #000; }
+#astro-tab .astro-card:not(.astro-ph) img { width: 100%; height: 100%; object-fit: contain; }
+
+/* zestaw zdjęć: osobne obrazy na wspólnym płótnie i obok siebie w karcie */
+#astro-viewer .canvas.astro-set { background: #161616; }
+#astro-viewer .parts { position: absolute; inset: 0; pointer-events: none; }
+#astro-viewer .astro-part { position: absolute; display: block; background: #000; -webkit-user-drag: none; }
+#astro-tab .astro-card .astro-set { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; gap: 3px; background: #000; }
+#astro-tab .astro-card .astro-set img { flex: 1 1 0; min-width: 0; width: 0; height: auto; max-height: 100%; aspect-ratio: 1; object-fit: cover; background: #000; box-shadow: 0 0 0 1px #1d1d1d; }

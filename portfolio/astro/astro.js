@@ -9,13 +9,13 @@
       title: "Astrophotography | TSN | TheStructureNavigator",
       markers: "Markers", info: "Info", close: "Close",
       markersOff: "Markers unavailable", loadErr: "Could not load the gallery.",
-      hd: "Loading full resolution…", about: "About", equipment: "Equipment", frames: "Frames", integration: "Total exposure", filter: "Filter", gain: "Gain", nights: "Nights", night: "Date", size: "Size", scale: "Scale",
+      hd: "Loading full resolution…", about: "About", equipment: "Equipment", frames: "Frames", integration: "Total exposure", filter: "Filter", gain: "Gain", nights: "Nights", night: "Date", mode: "Mode", size: "Size", scale: "Scale",
       field: "Field of view", focal: "Focal length", objects: "Objects",
       catSize: "catalog size", names: "also", fine: "Marker positions come from catalogue coordinates (unless a note says otherwise) and show approximate locations, not the outlines of extended objects.",
       verified: "Marker positions verified against {n} stars in the image (rms {r} px).",
       noMarkers: "Object markers are not available for this image (no verified astrometric solution).",
       sources: "Sources", groups: { ngc: "NGC/M", ic: "IC", sh2: "Sh2", ldn: "LDN/B", star: "Stars" }, chipsOff: "No objects in this category",
-      types: { SNR: "Supernova remnant", "*": "Star", "**": "Double star", HII: "HII region", DN: "Dark nebula", Neb: "Nebula", EmN: "Emission nebula", RfN: "Reflection nebula", PN: "Planetary nebula", OCl: "Open cluster", GCl: "Globular cluster", "Cl+N": "Cluster with nebulosity", "*Ass": "Stellar association", G: "Galaxy", GPair: "Galaxy pair", GGroup: "Galaxy group", Other: "Other object" }, kinds: { mosaic: "Mosaic", snr: "Supernova Remnant" }, soon: "Coming soon", flag: "Switch language to Polski", other: "pl", unit: "px"
+      types: { SNR: "Supernova remnant", "*": "Star", "**": "Double star", HII: "HII region", DN: "Dark nebula", Neb: "Nebula", EmN: "Emission nebula", RfN: "Reflection nebula", PN: "Planetary nebula", OCl: "Open cluster", GCl: "Globular cluster", "Cl+N": "Cluster with nebulosity", "*Ass": "Stellar association", G: "Galaxy", GPair: "Galaxy pair", GGroup: "Galaxy group", Other: "Other object" }, kinds: { "open-cluster": "Open Cluster", "planetary-nebula": "Planetary Nebula", mosaic: "Mosaic", snr: "Supernova Remnant", composition: "Composition" }, photos: "Photos", exposure: "exposure", soon: "Coming soon", flag: "Switch language to Polski", other: "pl", unit: "px"
     },
     pl: {
       back: "← Portfolio", heading: "Astrofotografia",
@@ -23,14 +23,14 @@
       title: "Astrofotografia | TSN | TheStructureNavigator",
       markers: "Oznaczenia", info: "Info", close: "Zamknij",
       markersOff: "Brak oznaczeń", loadErr: "Nie udało się wczytać galerii.",
-      hd: "Ładowanie pełnej rozdzielczości…", about: "O zdjęciu", equipment: "Sprzęt", frames: "Klatki", integration: "Łączny czas naświetlania", filter: "Filtr", gain: "Gain", nights: "Noce", night: "Data", size: "Rozmiar", scale: "Skala",
+      hd: "Ładowanie pełnej rozdzielczości…", about: "O zdjęciu", equipment: "Sprzęt", frames: "Klatki", integration: "Łączny czas naświetlania", filter: "Filtr", gain: "Gain", nights: "Noce", night: "Data", mode: "Tryb", size: "Rozmiar", scale: "Skala",
       field: "Pole widzenia", focal: "Ogniskowa", objects: "Obiekty",
       catSize: "rozmiar katalogowy", names: "także",
       fine: "Pozycje oznaczeń pochodzą ze współrzędnych katalogowych (chyba że notatka mówi inaczej) i wskazują przybliżone miejsca, a nie kontury obiektów rozległych.",
       verified: "Pozycje oznaczeń zweryfikowano na {n} gwiazdach w kadrze (rms {r} px).",
       noMarkers: "Oznaczenia obiektów nie są dostępne dla tego zdjęcia (brak zweryfikowanego rozwiązania astrometrycznego).",
       sources: "Źródła", groups: { ngc: "NGC/M", ic: "IC", sh2: "Sh2", ldn: "LDN/B", star: "Gwiazdy" }, chipsOff: "Brak obiektów w tej kategorii",
-      types: { SNR: "Pozostałość po supernowej", "*": "Gwiazda", "**": "Gwiazda podwójna", HII: "Obszar HII", DN: "Ciemna mgławica", Neb: "Mgławica", EmN: "Mgławica emisyjna", RfN: "Mgławica refleksyjna", PN: "Mgławica planetarna", OCl: "Gromada otwarta", GCl: "Gromada kulista", "Cl+N": "Gromada z mgławicą", "*Ass": "Asocjacja gwiazd", G: "Galaktyka", GPair: "Para galaktyk", GGroup: "Grupa galaktyk", Other: "Inny obiekt" }, kinds: { mosaic: "Mozaika", snr: "Pozostałość po supernowej" }, soon: "Wkrótce", flag: "Switch language to English", other: "en", unit: "px"
+      types: { SNR: "Pozostałość po supernowej", "*": "Gwiazda", "**": "Gwiazda podwójna", HII: "Obszar HII", DN: "Ciemna mgławica", Neb: "Mgławica", EmN: "Mgławica emisyjna", RfN: "Mgławica refleksyjna", PN: "Mgławica planetarna", OCl: "Gromada otwarta", GCl: "Gromada kulista", "Cl+N": "Gromada z mgławicą", "*Ass": "Asocjacja gwiazd", G: "Galaktyka", GPair: "Para galaktyk", GGroup: "Grupa galaktyk", Other: "Inny obiekt" }, kinds: { "open-cluster": "Gromada otwarta", "planetary-nebula": "Mgławica planetarna", mosaic: "Mozaika", snr: "Pozostałość po supernowej", composition: "Kompozycja" }, photos: "Zdjęcia", exposure: "ekspozycja", soon: "Wkrótce", flag: "Switch language to English", other: "en", unit: "px"
     }
   };
 
@@ -70,15 +70,15 @@
     lang = l;
     applyLang();
     renderGrid();
-    if (cur) { renderViewerText(); buildChips(); renderInfo(); if (selected != null) selectMarker(selected); else showCaption(); }
+    if (cur) { renderViewerText(); buildChips(); buildTiles(); renderInfo(); if (selected != null) selectMarker(selected); else showCaption(); }
   }
 
   function renderGrid() {
     var ul = $("grid");
     ul.innerHTML = "";
     if (!data) return;
-    var real = data.photos.filter(function (p) { return !p.placeholder; })[0];
-    var ratio = real ? real.images.thumb.w + " / " + real.images.thumb.h : "3 / 4";
+    var real = data.photos.filter(function (p) { return !p.placeholder && p.images; })[0];
+    var ratio = real ? real.images.thumb.w + " / " + real.images.thumb.h : "1 / 1";
     data.photos.forEach(function (p) {
       var li = el("li");
       if (p.placeholder) { // miejsce na kolejne zdjęcie: nieklikalne
@@ -94,13 +94,28 @@
       var a = el("a", "astro-card");
       a.setAttribute("data-id", p.id);
       a.href = "#";
-      var im = el("img");
-      im.src = url(p.images.thumb.src);
-      im.width = p.images.thumb.w;
-      im.height = p.images.thumb.h;
-      im.loading = "lazy";
-      im.decoding = "async";
-      im.alt = tr(p.title) + (p.alt_title ? " (" + tr(p.alt_title) + ")" : "");
+      var im;
+      if (p.tiles) { // zestaw: osobne miniatury obok siebie (bez sklejania w jeden obraz)
+        im = el("div", "astro-set");
+        p.tiles.forEach(function (tl) {
+          var ti = el("img");
+          ti.src = url(tl.images.thumb.src);
+          ti.width = tl.images.thumb.w;
+          ti.height = tl.images.thumb.h;
+          ti.loading = "lazy";
+          ti.decoding = "async";
+          ti.alt = tr(tl.label);
+          im.appendChild(ti);
+        });
+      } else {
+        im = el("img");
+        im.src = url(p.images.thumb.src);
+        im.width = p.images.thumb.w;
+        im.height = p.images.thumb.h;
+        im.loading = "lazy";
+        im.decoding = "async";
+        im.alt = tr(p.title) + (p.alt_title ? " (" + tr(p.alt_title) + ")" : "");
+      }
       if (p.type) a.appendChild(el("span", "astro-badge", kindName(p)));
       var cap = el("span", "astro-cap");
       cap.appendChild(el("b", null, tr(p.title)));
@@ -125,7 +140,7 @@
     V.bh = V.bw / ar;
     canvas.style.width = V.bw + "px";
     canvas.style.height = V.bh + "px";
-    V.max = Math.max(3, (cur.images.zoom.w / V.bw) * 1.5);
+    V.max = Math.max(3, ((cur.images ? cur.images.zoom.w : cur.width) / V.bw) * 1.5);
     if (!keep) { var av = avail(); V.s = 1; V.tx = (av.w - V.bw) / 2; V.ty = (av.h - V.bh) / 2; }
     apply();
   }
@@ -167,7 +182,7 @@
 
   // wersja "zoom" ładowana dopiero, gdy "view" zaczyna być powiększana ponad natywną rozdzielczość
   function maybeHD() {
-    if (V.hd || !cur) return;
+    if (V.hd || !cur || !cur.images) return; // zestaw ma zdjęcia w rozdzielczości natywnej
     var dpr = window.devicePixelRatio || 1;
     if (V.bw * V.s * dpr <= cur.images.view.w * 0.9) return;
     V.hd = true;
@@ -188,6 +203,8 @@
 
   function onDown(e) {
     if (e.button > 0) return;
+    // przyciski/podpis leżące na scenie nie startują przeciągania ani gestów (inaczej przechwycenie wskaźnika połyka ich kliknięcie)
+    if (e.target.closest && e.target.closest(".zoomctl, .caption")) return;
     stage.setPointerCapture(e.pointerId);
     ptrs[e.pointerId] = { x: e.clientX, y: e.clientY, sx: e.clientX, sy: e.clientY, t: e.target };
     var ids = Object.keys(ptrs);
@@ -433,6 +450,64 @@
     selectMarker(i);
   }
 
+  function fmtDate(iso) { // "2026-10-22" -> "22 October 2026" / "22 października 2026"
+    var p = iso.split("-");
+    return new Intl.DateTimeFormat(lang === "pl" ? "pl-PL" : "en-GB", { day: "numeric", month: "long", year: "numeric", timeZone: "UTC" })
+      .format(new Date(Date.UTC(+p[0], +p[1] - 1, +p[2])));
+  }
+  function fmtExposure(e) { return e < 1 ? "1/" + Math.round(1 / e) + " s" : e + " s"; }
+  function framesText(n) {
+    if (lang === "pl") {
+      var m10 = n % 10, m100 = n % 100;
+      return n + " " + (n === 1 ? "klatka" : (m10 >= 2 && m10 <= 4 && (m100 < 12 || m100 > 14)) ? "klatki" : "klatek");
+    }
+    return n + (n === 1 ? " frame" : " frames");
+  }
+  function tileTitle(tl) { return tr(tl.label) + (tl.illumination != null ? " · " + tl.illumination + "%" : ""); }
+
+  // zdjęcia zestawu: każde jest osobnym obrazem ułożonym na wspólnym płótnie (wspólny zoom i przesuwanie)
+  function buildParts() {
+    var box = $("parts");
+    box.innerHTML = "";
+    (cur.tiles || []).forEach(function (tl) {
+      var im = el("img", "astro-part");
+      im.src = url(tl.images.view.src);
+      im.width = tl.images.view.w;
+      im.height = tl.images.view.h;
+      im.alt = tr(tl.label);
+      im.draggable = false;
+      im.decoding = "async";
+      im.style.left = tl.x * 100 + "%";
+      im.style.top = tl.y * 100 + "%";
+      im.style.width = tl.w * 100 + "%";
+      im.style.height = tl.h * 100 + "%";
+      box.appendChild(im);
+    });
+  }
+  function focusTile(i) { // dopasuj jedno zdjęcie zestawu do widocznej części okna
+    var tl = cur.tiles[i], av = avail();
+    var sc = Math.min(av.w / (tl.w * V.bw), av.h / (tl.h * V.bh)) * 0.96;
+    V.s = Math.max(1, Math.min(V.max, sc));
+    V.tx = av.w / 2 - (tl.x + tl.w / 2) * V.bw * V.s;
+    V.ty = av.h / 2 - (tl.y + tl.h / 2) * V.bh * V.s;
+    apply();
+  }
+
+  // podpisy kafelków kompozycji (stały rozmiar na ekranie, kotwica w lewym dolnym rogu kafelka)
+  function buildTiles() {
+    var box = $("tiles");
+    box.innerHTML = "";
+    (cur.tiles || []).forEach(function (tl) {
+      var a = el("div", "tile-cap"), inn = el("div", "tile-cap-in");
+      a.style.left = tl.x * 100 + "%";
+      a.style.top = (tl.y + tl.h) * 100 + "%";
+      inn.appendChild(el("b", null, tileTitle(tl)));
+      if (tl.date) inn.appendChild(el("small", null, fmtDate(tl.date)));
+      a.appendChild(inn);
+      box.appendChild(a);
+    });
+  }
+
   function fmtDuration(sec) {
     var h = Math.floor(sec / 3600), m = Math.floor(sec % 3600 / 60), s = sec % 60, out = [];
     if (h) out.push(h + " h");
@@ -463,13 +538,31 @@
       if (q.total_s) row(t("integration"), fmtDuration(q.total_s) + " (" + q.total_s + " s)");
       row(t("filter"), q.filter);
       if (q.gain != null) row(t("gain"), String(q.gain));
+      if (q.mode) row(t("mode"), UI[lang].kinds[q.mode] || q.mode);
       if (q.nights && q.nights.length) row(q.nights.length > 1 ? t("nights") : t("night"), fmtNights(q.nights));
     }
     row(t("size"), cur.width + " × " + cur.height + " px");
-    row(t("scale"), cur.scale_arcsec_px + "″/px");
-    row(t("field"), cur.fov_deg[0] + "° × " + cur.fov_deg[1] + "°");
+    if (cur.scale_arcsec_px) row(t("scale"), cur.scale_arcsec_px + "″/px");
+    if (cur.fov_deg) row(t("field"), cur.fov_deg[0] + "° × " + cur.fov_deg[1] + "°");
     row(t("focal"), cur.focal_length_mm ? Math.round(cur.focal_length_mm) + " mm" : "");
     box.appendChild(dl);
+    if (cur.tiles) { // kompozycja: lista zdjęć z fazą, datą, liczbą klatek i ekspozycją
+      box.appendChild(el("h4", null, t("photos")));
+      var tl = el("ul", "astro-tiles-list");
+      cur.tiles.forEach(function (x, i) {
+        var li = el("li"), b = el("button"), sub = [];
+        b.type = "button";
+        b.appendChild(el("b", null, tileTitle(x)));
+        if (x.date) sub.push(fmtDate(x.date));
+        if (x.frames) sub.push(framesText(x.frames));
+        if (x.exposure_s) sub.push(t("exposure") + " " + fmtExposure(x.exposure_s));
+        if (sub.length) b.appendChild(el("small", null, sub.join(" · ")));
+        b.addEventListener("click", function () { focusTile(i); });
+        li.appendChild(b);
+        tl.appendChild(li);
+      });
+      box.appendChild(tl);
+    }
 
     if (cur.markers) {
       box.appendChild(el("h4", null, t("objects")));
@@ -504,7 +597,7 @@
       box.appendChild(el("p", "fine", t("fine")));
       if (v.matched) box.appendChild(el("p", "fine", t("verified").replace("{n}", v.matched).replace("{r}", v.rms_px)));
       if (cur.credits && cur.credits.length) box.appendChild(el("p", "fine", t("sources") + ": " + cur.credits.join("; ") + "."));
-    } else {
+    } else if (!cur.tiles) {
       box.appendChild(el("p", "fine", t("noMarkers")));
     }
   }
@@ -512,6 +605,7 @@
   function setInfo(on) {
     infoOn = on;
     $("info").hidden = !on;
+    $("viewer").classList.toggle("astro-info-open", on); // przycisk wyrównania schodzi z drogi panelowi
     $("b-info").setAttribute("aria-pressed", String(on));
     showCaption();
     if (cur && V.bw) apply(); // granice przesuwania zależą od tego, czy panel zasłania część okna
@@ -541,14 +635,20 @@
     cur = p;
     V.hd = false;
     selected = null;
-    vimg.src = url(p.images.view.src);
-    vimg.width = p.images.view.w;
-    vimg.height = p.images.view.h;
+    canvas.classList.toggle("astro-set", !!p.tiles);
+    vimg.hidden = !!p.tiles;
+    if (p.images) {
+      vimg.src = url(p.images.view.src);
+      vimg.width = p.images.view.w;
+      vimg.height = p.images.view.h;
+    } else vimg.removeAttribute("src");
+    buildParts();
     $("hd").hidden = true;
     v.hidden = false;
     document.body.classList.add("astro-lock");
     renderViewerText();
     buildMarkers();
+    buildTiles();
     setMarkers(false); // oznaczenia domyślnie wyłączone
     renderInfo();
     setInfo(false);
@@ -561,6 +661,7 @@
     $("viewer").hidden = true;
     document.body.classList.remove("astro-lock");
     vimg.removeAttribute("src");
+    $("parts").innerHTML = "";
     cur = null;
     if (lastFocus && lastFocus.focus) lastFocus.focus();
   }
@@ -628,8 +729,6 @@
     stage.addEventListener("pointercancel", onUp);
     stage.addEventListener("wheel", onWheel, { passive: false });
     stage.addEventListener("dblclick", function (e) { e.preventDefault(); });
-    $("z-in").addEventListener("click", function () { zoomBy(1.5); });
-    $("z-out").addEventListener("click", function () { zoomBy(1 / 1.5); });
     $("z-fit").addEventListener("click", function () { layout(false); });
     $("b-markers").addEventListener("click", function () { setMarkers(!markersOn); });
     $("b-info").addEventListener("click", function () { setInfo(!infoOn); });

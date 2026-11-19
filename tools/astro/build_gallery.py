@@ -29,6 +29,8 @@ from scipy.ndimage import maximum_filter
 from scipy.spatial import cKDTree
 
 import catalogs as catmod
+import composition
+import jpeg_meta
 from catalogs import CatalogError, META, norm
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -46,6 +48,7 @@ GAIA_MIN_FRACTION = 0.60
 GAIA_MAX_MEDIAN_PX = 2.0
 
 WEBP = {"thumb": (1100, 80), "view": (2200, 82), "zoom": (4400, 80)}  # (dłuższy bok, jakość)
+PART_WEBP = {"thumb": (640, 80), "view": (1300, 85)}  # osobne zdjęcia zestawu (kadr natywny, bez powiększania)
 
 
 DEFAULT_CATALOGS = {"ngc": "required", "ic": "required", "star": "optional", "sh2": "optional", "ldn": "optional"}
@@ -255,10 +258,69 @@ def register_to_reference(new_lum, ref_lum, new_stars, ref_stars):
     return M, M_back, scale, info
 
 
+def register_stars_to_reference(new_stars, ref_stars, ref_shape, n_new=700, n_ref=500):
+    """Rejestracja samych list gwiazd (obrót dowolny, opcjonalne odbicie, skala ~1, przesunięcie) metodą Hougha,
+    potem dopasowanie afiniczne. Używane, gdy obraz jest kadrem/obróconą wersją referencji (bez WCS i bez
+    tej samej siatki pikseli). Zwraca (M_new2ref, M_ref2new, scale, info)."""
+    R, W = ref_stars[:n_ref], new_stars[:n_new]
+    best = None
+    for flip in (1, -1):
+        for th in np.arange(0, 360, 0.5):
+            c, s = np.cos(np.radians(th)), np.sin(np.radians(th))
+            x, y = W[:, 0], flip * W[:, 1]
+            P = np.c_[c * x - s * y, s * x + c * y]
+            off = (R[:, None, :] - P[None, :, :]).reshape(-1, 2)
+            q = np.round(off / 6).astype(np.int64)
+            u, cnt = np.unique(q[:, 0] * 400000 + q[:, 1], return_counts=True)
+            i = cnt.argmax()
+            if best is None or cnt[i] > best[0]:
+                k = int(u[i]); ox = (k + 200000) // 400000; oy = k - ox * 400000
+                best = (int(cnt[i]), flip, float(th), np.array([ox * 6.0, oy * 6.0]))
+    info = {"hough_votes": best[0], "flip": best[1], "angle_deg": best[2], "method": "star Hough registration"}
+    _, flip, th, off = best
+    c, s = np.cos(np.radians(th)), np.sin(np.radians(th))
+    Q = new_stars.copy(); Q[:, 1] *= flip
+    p = np.c_[c * Q[:, 0] - s * Q[:, 1], s * Q[:, 0] + c * Q[:, 1]] + off
+    ia, ib = match(p, ref_stars, tol=12.0)
+    if len(ia) < 20:
+        info.update(status="failed", reason="brak spójnego dopasowania gwiazd do referencji")
+        return None, None, None, info
+    M = fit_affine(new_stars[ia], ref_stars[ib])
+    for tol in (10.0, 6.0, 3.0, 2.0):
+        ia, ib = match(apply_affine(M, new_stars), ref_stars, tol=tol)
+        M = fit_affine(new_stars[ia], ref_stars[ib])
+    res = np.linalg.norm(apply_affine(M, new_stars[ia]) - ref_stars[ib], axis=1)
+    scale = float(np.sqrt(abs(np.linalg.det(M[:2, :].T))))
+    q = apply_affine(M, new_stars)
+    rh, rw = ref_shape
+    n_in = int(((q[:, 0] > 0) & (q[:, 0] < rw) & (q[:, 1] > 0) & (q[:, 1] < rh)).sum())
+    frac = len(ia) / max(n_in, 1)
+    info.update(matched=int(len(ia)), stars_in_overlap=n_in, match_fraction=round(frac, 3),
+                rms_px=round(float(np.sqrt((res ** 2).mean())), 3), p95_px=round(float(np.percentile(res, 95)), 3),
+                scale_ref_px_per_px=round(scale, 5))
+    reasons = []
+    if len(ia) < MIN_MATCHED:
+        reasons.append(f"za mało dopasowań ({len(ia)} < {MIN_MATCHED})")
+    if frac < MIN_MATCH_FRACTION:
+        reasons.append(f"niski udział dopasowań ({frac:.2f})")
+    if info["rms_px"] > MAX_RMS_PX or info["p95_px"] > MAX_P95_PX:
+        reasons.append(f"zbyt duże reszty (rms {info['rms_px']} px, p95 {info['p95_px']} px)")
+    info["status"] = "ok" if not reasons else "failed"
+    if reasons:
+        info["reason"] = "; ".join(reasons)
+        return None, None, None, info
+    return M, fit_affine(ref_stars[ib], new_stars[ia]), scale, info
+
+
 def lum_of(path):
-    with fits.open(path, memmap=True) as hl:
-        d = np.asarray(hl[0].data, dtype=np.float32)
-        h = hl[0].header
+    try:
+        with fits.open(path, memmap=True) as hl:
+            d = np.asarray(hl[0].data, dtype=np.float32)
+            h = hl[0].header
+    except ValueError:  # BITPIX 16 ze skalowaniem BZERO/BSCALE (stacki z aplikacji Seestar): bez memmap
+        with fits.open(path, memmap=False) as hl:
+            d = np.asarray(hl[0].data, dtype=np.float32)
+            h = hl[0].header
     return (d.mean(axis=0) if d.ndim == 3 else d), h
 
 
@@ -322,6 +384,35 @@ def gaia_check(astro, to_jpg, jpg_stars, fits_shape, jpg_shape, epoch, cache_fil
 
 
 # ---------------------------------------------------------------- obrazy
+def publish_original(src, dest):
+    """Kopia oryginalnego JPG leży obok plików WebP (galeria jej nie pokazuje). Dane o położeniu (GPS, lon_lat) są
+    usuwane bezstratnie: piksele i długość pliku bez zmian. FITS nigdy nie są kopiowane."""
+    clean = jpeg_meta.strip_location(Path(src).read_bytes())
+    if jpeg_meta.has_location(clean):
+        raise SystemExit(f"BŁĄD: nie udało się usunąć danych o położeniu z {src}")
+    dest.parent.mkdir(parents=True, exist_ok=True)
+    dest.write_bytes(clean)
+    return round(len(clean) / 1024)
+
+
+def copy_originals(photo, cfg):
+    """Tryb --originals-only: tylko kopie oryginalnych JPG (bez przetwarzania obrazów). Zwraca liczbę brakujących plików."""
+    pid, missing = photo["id"], 0
+    if photo.get("composition"):
+        comp = photo["composition"]
+        pairs = [(Path(comp["source_dir"]) / it["file"], OUT / "img" / pid / Path(it["file"]).stem / "original.jpg")
+                 for it in comp["items"]]
+    else:
+        pairs = [(Path(photo.get("source_dir", cfg["source_dir"])) / photo["jpg"], OUT / "img" / pid / "original.jpg")]
+    for src, dest in pairs:
+        if not src.exists():
+            warn(f"brak pliku źródłowego {src} - oryginał nie skopiowany")
+            missing += 1
+            continue
+        print(f"  {dest.relative_to(OUT).as_posix()}: {publish_original(src, dest)} KB")
+    return missing
+
+
 def save_webp(img, long_side, quality, path):
     h, w = img.shape[:2]
     s = long_side / max(h, w)
@@ -478,8 +569,8 @@ def acquisition(hdr, override):
     """Dane ekspozycji z nagłówka FITS (STACKCNT, EXPTIME, LIVETIME, GAIN, FILTER); photos.json["acquisition"] je nadpisuje
     (np. filtr i noce, gdy nagłówek zbiorczy ich nie ma albo jest niejednoznaczny). Brakujące pola są pomijane."""
     a = {}
-    if hdr.get("STACKCNT"):
-        a["frames"] = int(hdr["STACKCNT"])
+    if hdr.get("STACKCNT") or hdr.get("NCOMBINE"):  # Siril: STACKCNT, StackingWizard: NCOMBINE
+        a["frames"] = int(hdr.get("STACKCNT") or hdr["NCOMBINE"])
     if hdr.get("EXPTIME"):
         a["exposure_s"] = float(hdr["EXPTIME"]) if float(hdr["EXPTIME"]) % 1 else int(hdr["EXPTIME"])
     if hdr.get("LIVETIME"):
@@ -549,6 +640,41 @@ def check_control(photo, found):
             "pass": bool(best[0] <= 3.0), "crop_xy": [float(best[1]["_x"]), float(best[1]["_y"])], "source": c.get("source")}
 
 
+# ---------------------------------------------------------------- kompozycje (bez astrometrii)
+def process_composition(photo):
+    """Zdjęcie złożone z kilku kadrów (np. fazy Księżyca): jeden obraz + opisy kafelków; bez WCS i bez znaczników."""
+    pid = photo["id"]
+    rep = REPORT / pid
+    rep.mkdir(parents=True, exist_ok=True)
+    comp = photo["composition"]
+    print(f"[{pid}] kompozycja: {len(comp['items'])} zdjęć")
+    canvas, tiles, meta = composition.build(comp, warn)
+    for t in tiles:
+        print(f"  {t['file']}: {t.get('date')}  oświetlenie {t.get('illumination')}%")
+    cv2.imwrite(str(rep / "composition.jpg"), canvas, [cv2.IMWRITE_JPEG_QUALITY, 92])  # tylko podgląd do raportu
+    out_tiles = []
+    for t in tiles:  # każde zdjęcie jest osobnym, opublikowanym plikiem
+        slug = Path(t["file"]).stem
+        t["images"] = {k: save_webp(t["_crop"], ls, q, OUT / "img" / pid / slug / f"{k}.webp") for k, (ls, q) in PART_WEBP.items()}
+        for k, v in t["images"].items():
+            print(f"  {slug}/{k}: {v['w']}x{v['h']}  {v['kb']} KB")
+        print(f"  {slug}/original.jpg: {publish_original(Path(comp['source_dir']) / t['file'], OUT / 'img' / pid / slug / 'original.jpg')} KB (bez danych o położeniu)")
+        out_tiles.append({k: v for k, v in t.items() if k not in ("file", "_crop")})  # bez lokalnych nazw plików i danych obrazu
+    for k in WEBP:  # sprzątanie po dawnym układzie (jeden sklejony obraz)
+        (OUT / "img" / pid / f"{k}.webp").unlink(missing_ok=True)
+    (rep / "validation.json").write_text(json.dumps({"status": "n/a", "reason": "kompozycja (bez astrometrii)",
+                                                     "tiles": [{k: v for k, v in t.items() if k != "images" and k != "_crop"} for t in tiles],
+                                                     "warnings": list(WARNINGS)}, indent=2, ensure_ascii=False), encoding="utf-8")
+    return {
+        "id": pid, "type": photo.get("type"), "title": photo["title"], "alt_title": photo.get("alt_title"),
+        "description": photo["description"], "equipment": photo.get("equipment"), "acq": photo.get("acquisition"),
+        "width": meta["width"], "height": meta["height"], "scale_arcsec_px": None, "fov_deg": None,
+        "focal_length_mm": meta["focal_mm"], "images": None,
+        "validation": {"status": "n/a", "reason": "composition"}, "markers": None, "groups": None, "credits": None,
+        "tiles": out_tiles,
+    }
+
+
 # ---------------------------------------------------------------- główny przebieg
 def process(photo, source_dir, catalog_path, use_gaia, cfg, star_mag_cli=None):
     pid = photo["id"]
@@ -571,6 +697,7 @@ def process(photo, source_dir, catalog_path, use_gaia, cfg, star_mag_cli=None):
            "ctype": [hdr.get("CTYPE1"), hdr.get("CTYPE2")], "sip": "SIP" in str(hdr.get("CTYPE1", ""))}
 
     markers, to_jpg, astro = None, None, None
+    same_grid = False
     print("  wykrywanie gwiazd...")
     fs = detect_stars(lum)
     if not problems:
@@ -587,7 +714,15 @@ def process(photo, source_dir, catalog_path, use_gaia, cfg, star_mag_cli=None):
             val.update(status="failed", reason="WCS referencji: " + "; ".join(ref_problems))
         else:
             rs = detect_stars(ref_lum)
-            M, Mb, sc, reg = register_to_reference(lum, ref_lum, fs, rs)
+            if photo.get("wcs_from_jpg"):
+                # obraz FITS bez WCS i o innej siatce niż JPG: rejestruj gwiazdy JPG wprost do referencji,
+                # a dalej pracuj w układzie pikseli JPG (FITS<->JPG = tożsamość)
+                js0 = detect_stars(cv2.cvtColor(jpg, cv2.COLOR_BGR2GRAY))
+                M, Mb, sc, reg = register_stars_to_reference(js0, rs, ref_lum.shape)
+                fs, (fh, fw) = js0, (jh, jw)
+                same_grid = True
+            else:
+                M, Mb, sc, reg = register_to_reference(lum, ref_lum, fs, rs)
             val["registration"] = reg
             print(f"  rejestracja do referencji ({ref_path.name}): {reg.get('status')} matched={reg.get('matched')} "
                   f"rms={reg.get('rms_px')} p95={reg.get('p95_px')} orient={reg.get('orientation')}")
@@ -603,8 +738,13 @@ def process(photo, source_dir, catalog_path, use_gaia, cfg, star_mag_cli=None):
     if astro is not None:
         scale_as = astro.scale_as
         val["pixel_scale_arcsec"] = [round(float(x), 4) for x in scale_as]
-        js = detect_stars(cv2.cvtColor(jpg, cv2.COLOR_BGR2GRAY))
-        match_info, to_jpg = validate_fits_vs_jpg(fs, js, (fh, fw), (jh, jw))
+        if same_grid:
+            js = fs
+            match_info, to_jpg = {"status": "ok", "orientation": "n/a (gwiazdy JPG rejestrowane wprost do referencji)"}, \
+                (lambda xy: np.atleast_2d(np.asarray(xy, float)).copy())
+        else:
+            js = detect_stars(cv2.cvtColor(jpg, cv2.COLOR_BGR2GRAY))
+            match_info, to_jpg = validate_fits_vs_jpg(fs, js, (fh, fw), (jh, jw))
         val.update(match_info)
         print(f"  dopasowanie FITS<->JPG: {match_info.get('status')} "
               f"matched={match_info.get('matched')} rms={match_info.get('rms_px')} p95={match_info.get('p95_px')}")
@@ -646,12 +786,14 @@ def process(photo, source_dir, catalog_path, use_gaia, cfg, star_mag_cli=None):
     imgs = {k: save_webp(jpg, ls, q, OUT / "img" / pid / f"{k}.webp") for k, (ls, q) in WEBP.items()}
     for k, v in imgs.items():
         print(f"  {k}: {v['w']}x{v['h']}  {v['kb']} KB")
+    print(f"  original.jpg: {publish_original(jpg_path, OUT / 'img' / pid / 'original.jpg')} KB (bez danych o położeniu)")
 
-    fov = [round(float(fw * scale_as[0] / 3600), 2), round(float(fh * scale_as[1] / 3600), 2)]
+    # skala i pole widzenia tylko z rozwiązanej astrometrii (bez niej nie wymyślamy wartości)
+    fov = [round(float(fw * scale_as[0] / 3600), 2), round(float(fh * scale_as[1] / 3600), 2)] if astro is not None else None
     return {
         "id": pid, "type": photo.get("type"), "title": photo["title"], "alt_title": photo.get("alt_title"), "description": photo["description"],
         "equipment": photo.get("equipment"), "acq": acquisition(hdr, photo.get("acquisition")), "width": jw, "height": jh,
-        "scale_arcsec_px": round(float(scale_as.mean()), 2), "fov_deg": fov,
+        "scale_arcsec_px": round(float(scale_as.mean()), 2) if astro is not None else None, "fov_deg": fov,
         "focal_length_mm": hdr.get("FOCALLEN"),
         "images": imgs,
         "validation": {k: val.get(k) for k in ("status", "reason", "matched", "rms_px") if val.get(k) is not None},
@@ -667,18 +809,33 @@ def main():
     ap.add_argument("--gaia", action="store_true")
     ap.add_argument("--only")
     ap.add_argument("--star-mag", type=float, default=None)
+    ap.add_argument("--originals-only", action="store_true", help="tylko skopiuj oryginalne JPG obok WebP")
     a = ap.parse_args()
     cfg = json.loads((TOOLS / "photos.json").read_text(encoding="utf-8"))
     default_src = Path(cfg["source_dir"])
     photos = [p for p in cfg["photos"] if not a.only or p["id"] == a.only]
     # wpisy z "placeholder": true nie mają plików - galeria pokazuje je jako "wkrótce"
-    result = [({"id": p["id"], "placeholder": True, "type": p.get("type"), "title": p.get("title")}
-               if p.get("placeholder") else process(p, Path(p.get("source_dir", cfg["source_dir"])), default_src / cfg["catalog"], a.gaia, cfg, a.star_mag)) for p in photos]
+    if a.originals_only:
+        miss = sum(copy_originals(p, cfg) for p in photos if not p.get("placeholder"))
+        if WARNINGS:
+            print("\nOSTRZEŻENIA:", *["\n - " + w for w in WARNINGS])
+        else:
+            print("gotowe")
+        sys.exit(1 if miss else 0)
+
+    def entry(p):
+        if p.get("placeholder"):  # wpis bez plików: galeria pokazuje go jako "wkrótce"
+            return {"id": p["id"], "placeholder": True, "type": p.get("type"), "title": p.get("title")}
+        if p.get("composition"):
+            return process_composition(p)
+        return process(p, Path(p.get("source_dir", cfg["source_dir"])), default_src / cfg["catalog"], a.gaia, cfg, a.star_mag)
+    result = [entry(p) for p in photos]
     out = OUT / "data" / "gallery.js"  # zwykły skrypt, bo fetch() nie działa z file://
     if a.only and out.exists():  # --only: podmień tylko wybrany wpis, resztę zostaw
-        done = {r["id"] for r in result}
-        old = json.loads(out.read_text(encoding="utf-8").split("=", 1)[1].rstrip().rstrip(";"))["photos"]
-        result = [r for r in old if r["id"] not in done] + result
+        new = {r["id"]: r for r in result}
+        old = {r["id"]: r for r in json.loads(out.read_text(encoding="utf-8").split("=", 1)[1].rstrip().rstrip(";"))["photos"]}
+        # kolejność i skład z manifestu: przebudowane wpisy z tego przebiegu, reszta z poprzedniego pliku
+        result = [new.get(p["id"]) or old[p["id"]] for p in cfg["photos"] if p["id"] in new or p["id"] in old]
     out.parent.mkdir(parents=True, exist_ok=True)
     payload = json.dumps({"version": 1, "photos": result}, ensure_ascii=False, separators=(",", ":"))
     out.write_text("window.ASTRO_GALLERY=" + payload + ";\n", encoding="utf-8")
