@@ -3,6 +3,32 @@
   "catalog": "NGC.csv",
   "photos": [
     {
+      "id": "m42-orion-nebula",
+      "source_dir": "C:/AstroProcessing/M42",
+      "fits": "M 42_IRCUT_FIRST.fits",
+      "jpg": "M 42_IRCUT_FIRST.jpg",
+      "type": "emission-nebula",
+      "title": {
+        "en": "Orion Nebula",
+        "pl": "Wielka Mgławica w Orionie"
+      },
+      "alt_title": {
+        "en": "M 42",
+        "pl": "M 42"
+      },
+      "description": {
+        "en": "The Orion Nebula (M 42) and nearby nebulosity in Orion’s Sword.",
+        "pl": "Wielka Mgławica w Orionie (M 42) i okoliczne mgławice w Mieczu Oriona."
+      },
+      "equipment": "ZWO Seestar S30 Pro",
+      "acquisition": {
+        "filter": "IR-cut",
+        "nights": [
+          "2026-12-02"
+        ]
+      }
+    },
+    {
       "id": "ngc6960-veil-mosaic",
       "fits": "NGC6960_UPGRADED_V2.fits",
       "jpg": "NGC6960_UPGRADED_V2.jpg",
