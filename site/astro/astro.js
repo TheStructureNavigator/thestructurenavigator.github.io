@@ -501,8 +501,12 @@
       var a = el("div", "tile-cap"), inn = el("div", "tile-cap-in");
       a.style.left = tl.x * 100 + "%";
       a.style.top = (tl.y + tl.h) * 100 + "%";
-      inn.appendChild(el("b", null, tileTitle(tl)));
-      if (tl.date) inn.appendChild(el("small", null, fmtDate(tl.date)));
+      a.style.width = tl.w * 100 + "%";
+      var caption = [];
+      if (tl.date) caption.push(fmtDate(tl.date));
+      if (cur.id !== "solar-phases") caption.push(tileTitle(tl));
+      if (!caption.length) return;
+      inn.appendChild(el("small", null, caption.join(" · ")));
       a.appendChild(inn);
       box.appendChild(a);
     });
