@@ -168,8 +168,22 @@
               "en": "Sun",
               "pl": "Słońce"
             }
+          },
+          {
+            "file": "solar_2026-11-21.jpg",
+            "utc": "2026-11-21T12:32:10Z",
+            "center": [
+              1087,
+              1934
+            ],
+            "exposure_s": 0.01,
+            "label": {
+              "en": "Sun",
+              "pl": "Słońce"
+            }
           }
-        ]
+        ],
+        "columns": 3
       }
     },
     {
