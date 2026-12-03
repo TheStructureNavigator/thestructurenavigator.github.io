@@ -17,6 +17,7 @@ body.astro-lock { overflow: hidden; }
   background: linear-gradient(to top, rgba(5,7,9,.92) 0%, rgba(5,7,9,.55) 55%, rgba(5,7,9,0) 100%); }
 #astronomy-tab .astro-card .astro-cap b { display: block; font-weight: 500; font-size: 1.02rem; letter-spacing: .03em; color: rgba(236,243,250,.96); }
 #astronomy-tab .astro-card .astro-cap small { display: block; margin-top: .15rem; font-size: .76rem; letter-spacing: .05em; color: var(--astro-dim); }
+#astronomy-tab .astro-card .astro-cap small:not(.astro-alt) { font-size: .64rem; line-height: 1.35; letter-spacing: .025em; }
 @media (prefers-reduced-motion: reduce) { #astronomy-tab .astro-card, #astronomy-tab .astro-card img { transition: none; } #astronomy-tab .astro-card:hover img { transform: none; } }
 
 /* ---------- podgląd ---------- */
