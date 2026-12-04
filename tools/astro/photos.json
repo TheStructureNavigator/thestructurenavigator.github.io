@@ -210,52 +210,52 @@
       }
     },
     {
-      "id": "m45-pleiades",
-      "source_dir": "C:/AstroProcessing/M45/M45_mosaic_seestar",
-      "fits": "M_45_mosaic_wizardstack_128f.fits",
-      "jpg": "m45_final.jpg",
+      "id": "m45-pleiades-ir-cut",
+      "source_dir": "C:/AstroProcessing/M45/M45_seestar",
+      "fits": "M45_final_2_fits.fits",
+      "jpg": "M45_final_2.jpg",
       "type": "open-cluster",
       "title": {
         "en": "Pleiades",
         "pl": "Plejady"
       },
       "alt_title": {
-        "en": "M 45",
-        "pl": "M 45"
+        "en": "M 45 · Single field",
+        "pl": "M 45 · Pojedynczy kadr"
       },
       "description": {
-        "en": "Mosaic of the Pleiades (M 45) open cluster and its surrounding reflection nebulosity.",
-        "pl": "Mozaika gromady otwartej Plejady (M 45) wraz z otaczającą ją mgławicą refleksyjną."
+        "en": "Single-field view of the Pleiades (M 45) and their reflection nebulosity, captured with an IR-cut filter.",
+        "pl": "Pojedynczy kadr Plejad (M 45) i ich mgławic refleksyjnych, wykonany z filtrem IR-cut."
       },
       "equipment": "ZWO Seestar S30 Pro",
       "acquisition": {
+        "filter": "IR-cut",
         "nights": [
-          "2026-11-08"
-        ],
-        "mode": "mosaic"
+          "2026-11-07"
+        ]
       },
-      "wcs_reference": "Stacked_193_mosaic_M 45_30.0s_IRCUT_20261108-233516.fit",
-      "wcs_from_jpg": true,
       "variants": [
         {
-          "id": "m45-pleiades-ir-cut",
-          "source_dir": "C:/AstroProcessing/M45/M45_seestar",
-          "fits": "M45_final_2_fits.fits",
-          "jpg": "M45_final_2.jpg",
+          "id": "m45-pleiades",
+          "source_dir": "C:/AstroProcessing/M45/M45_mosaic_seestar",
+          "fits": "M_45_mosaic_wizardstack_128f.fits",
+          "jpg": "m45_final.jpg",
           "alt_title": {
-            "en": "M 45 · Single field",
-            "pl": "M 45 · Pojedynczy kadr"
+            "en": "M 45",
+            "pl": "M 45"
           },
           "description": {
-            "en": "Single-field view of the Pleiades (M 45) and their reflection nebulosity, captured with an IR-cut filter.",
-            "pl": "Pojedynczy kadr Plejad (M 45) i ich mgławic refleksyjnych, wykonany z filtrem IR-cut."
+            "en": "Mosaic of the Pleiades (M 45) open cluster and its surrounding reflection nebulosity.",
+            "pl": "Mozaika gromady otwartej Plejady (M 45) wraz z otaczającą ją mgławicą refleksyjną."
           },
           "acquisition": {
-            "filter": "IR-cut",
             "nights": [
-              "2026-11-07"
-            ]
-          }
+              "2026-11-08"
+            ],
+            "mode": "mosaic"
+          },
+          "wcs_reference": "Stacked_193_mosaic_M 45_30.0s_IRCUT_20261108-233516.fit",
+          "wcs_from_jpg": true
         }
       ]
     },
