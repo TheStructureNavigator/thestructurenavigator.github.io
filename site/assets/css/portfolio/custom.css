@@ -1,10 +1,6 @@
 
 /** ADD YOUR AWESOME CODES HERE **/
 
-body.politics_version {
-  padding-bottom: 70px;
-}
-
 #mainNav {
   background: linear-gradient(90deg, rgba(255, 255, 255, 0.97) 0%, rgba(243, 248, 245, 0.96) 55%, rgba(255, 255, 255, 0.97) 100%);
   border-bottom: 1px solid rgba(18, 181, 119, 0.28);
@@ -74,11 +70,6 @@ body.politics_version {
 }
 
 .copyrights {
-  position: fixed;
-  left: 0;
-  right: 0;
-  bottom: 0;
-  z-index: 1030;
   padding: 16px 0;
   background: linear-gradient(90deg, rgba(255, 255, 255, 0.97) 0%, rgba(243, 248, 245, 0.96) 55%, rgba(255, 255, 255, 0.97) 100%);
   border-top: 1px solid rgba(18, 181, 119, 0.28);
