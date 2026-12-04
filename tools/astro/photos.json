@@ -212,7 +212,29 @@
         "mode": "mosaic"
       },
       "wcs_reference": "Stacked_193_mosaic_M 45_30.0s_IRCUT_20261108-233516.fit",
-      "wcs_from_jpg": true
+      "wcs_from_jpg": true,
+      "variants": [
+        {
+          "id": "m45-pleiades-ir-cut",
+          "source_dir": "C:/AstroProcessing/M45/M45_seestar",
+          "fits": "M45_final_2_fits.fits",
+          "jpg": "M45_final_2.jpg",
+          "alt_title": {
+            "en": "M 45 · Single field",
+            "pl": "M 45 · Pojedynczy kadr"
+          },
+          "description": {
+            "en": "Single-field view of the Pleiades (M 45) and their reflection nebulosity, captured with an IR-cut filter.",
+            "pl": "Pojedynczy kadr Plejad (M 45) i ich mgławic refleksyjnych, wykonany z filtrem IR-cut."
+          },
+          "acquisition": {
+            "filter": "IR-cut",
+            "nights": [
+              "2026-11-07"
+            ]
+          }
+        }
+      ]
     },
     {
       "id": "m27-dumbbell",

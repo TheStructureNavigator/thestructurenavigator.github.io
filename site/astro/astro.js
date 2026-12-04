@@ -7,7 +7,7 @@
       back: "← Portfolio", heading: "Astrophotography",
       lead: "Deep-sky images. Open a photo to zoom, pan and optionally show object markers.",
       title: "Astrophotography | TSN | TheStructureNavigator",
-      markers: "Markers", info: "Info", close: "Close",
+      markers: "Markers", info: "Info", close: "Close", previousPhoto: "Previous photo", nextPhoto: "Next photo",
       markersOff: "Markers unavailable", loadErr: "Could not load the gallery.",
       hd: "Loading full resolution…", about: "About", equipment: "Equipment", frames: "Frames", integration: "Total exposure", filter: "Filter", gain: "Gain", nights: "Nights", night: "Date", mode: "Mode", size: "Size", scale: "Scale",
       field: "Field of view", focal: "Focal length", objects: "Objects",
@@ -21,7 +21,7 @@
       back: "← Portfolio", heading: "Astrofotografia",
       lead: "Zdjęcia głębokiego nieba. Otwórz zdjęcie, aby przybliżać, przesuwać i opcjonalnie włączyć oznaczenia obiektów.",
       title: "Astrofotografia | TSN | TheStructureNavigator",
-      markers: "Oznaczenia", info: "Info", close: "Zamknij",
+      markers: "Oznaczenia", info: "Info", close: "Zamknij", previousPhoto: "Poprzednie zdjęcie", nextPhoto: "Następne zdjęcie",
       markersOff: "Brak oznaczeń", loadErr: "Nie udało się wczytać galerii.",
       hd: "Ładowanie pełnej rozdzielczości…", about: "O zdjęciu", equipment: "Sprzęt", frames: "Klatki", integration: "Łączny czas naświetlania", filter: "Filtr", gain: "Gain", nights: "Noce", night: "Data", mode: "Tryb", size: "Rozmiar", scale: "Skala",
       field: "Pole widzenia", focal: "Ogniskowa", objects: "Obiekty",
@@ -37,6 +37,7 @@
   var $ = function (id) { return document.getElementById("astro-" + id); };
   var lang = pageLang();
   var data = null;
+  var views = [], viewIndex = 0;
   var cur = null;           // bieżące zdjęcie
   // katalog galerii wyznaczony z adresu tego skryptu (działa w podścieżce i z file://)
   var base = document.currentScript ? new URL(".", document.currentScript.src).href : new URL("astro/", document.baseURI).href;
@@ -63,6 +64,8 @@
     $("b-markers").textContent = t("markers");
     $("b-info").textContent = t("info");
     $("b-close").setAttribute("aria-label", t("close"));
+    $("photo-prev").setAttribute("aria-label", t("previousPhoto"));
+    $("photo-next").setAttribute("aria-label", t("nextPhoto"));
   }
   function onLangChange() {
     var l = pageLang();
@@ -204,7 +207,7 @@
   function onDown(e) {
     if (e.button > 0) return;
     // przyciski/podpis leżące na scenie nie startują przeciągania ani gestów (inaczej przechwycenie wskaźnika połyka ich kliknięcie)
-    if (e.target.closest && e.target.closest(".zoomctl, .caption")) return;
+    if (e.target.closest && e.target.closest(".zoomctl, .version-nav, .caption")) return;
     stage.setPointerCapture(e.pointerId);
     ptrs[e.pointerId] = { x: e.clientX, y: e.clientY, sx: e.clientX, sy: e.clientY, t: e.target };
     var ids = Object.keys(ptrs);
@@ -212,7 +215,7 @@
       var a = ptrs[ids[0]], b = ptrs[ids[1]];
       gesture = { d: Math.hypot(a.x - b.x, a.y - b.y), s: V.s, moved: true };
     } else if (ids.length === 1) {
-      gesture = { moved: false };
+      gesture = { moved: false, swipe: e.pointerType === "touch" && V.s === 1 && views.length > 1 };
     }
     stage.classList.add("drag");
   }
@@ -241,7 +244,12 @@
     if (!p) return;
     delete ptrs[e.pointerId];
     if (!Object.keys(ptrs).length) stage.classList.remove("drag");
-    if (gesture && !gesture.moved && !Object.keys(ptrs).length) {
+    var dx = e.clientX - p.sx, dy = e.clientY - p.sy;
+    if (e.type === "pointerup" && gesture && gesture.swipe && Math.abs(dx) >= 55 && Math.abs(dx) > 1.5 * Math.abs(dy)) {
+      changeView(dx < 0 ? 1 : -1);
+      return;
+    }
+    if (e.type === "pointerup" && gesture && !gesture.moved && !Object.keys(ptrs).length) {
       var mk = p.t && p.t.closest && p.t.closest(".mk");
       var now = Date.now(), r = stage.getBoundingClientRect();
       if (mk) { selectMarker(mk.getAttribute("data-i")); lastTap.t = 0; return; }
@@ -634,9 +642,25 @@
     var p = data && data.photos.filter(function (x) { return x.id === id; })[0];
     var v = $("viewer");
     if (!p) { if (!v.hidden) hideViewer(); return; }
-    if (cur && cur.id === id && !v.hidden) return;
+    if (views.length && views[0].id === id && !v.hidden) return;
     lastFocus = document.activeElement;
+    views = [p].concat(p.variants || []);
+    viewIndex = 0;
+    showView(false, false);
+    hideUI();
+    stage.focus({ preventScroll: true });
+  }
+
+  function changeView(step) {
+    if (views.length < 2) return;
+    viewIndex = (viewIndex + step + views.length) % views.length;
+    showView(markersOn, infoOn);
+  }
+
+  function showView(keepMarkers, keepInfo) {
+    var p = views[viewIndex];
     cur = p;
+    lastTap.t = 0;
     V.hd = false;
     selected = null;
     canvas.classList.toggle("astro-set", !!p.tiles);
@@ -648,17 +672,17 @@
     } else vimg.removeAttribute("src");
     buildParts();
     $("hd").hidden = true;
-    v.hidden = false;
+    $("viewer").hidden = false;
     document.body.classList.add("astro-lock");
+    $("version-nav").hidden = views.length < 2;
+    $("photo-number").textContent = (viewIndex + 1) + " / " + views.length;
     renderViewerText();
     buildMarkers();
     buildTiles();
-    setMarkers(false); // oznaczenia domyślnie wyłączone
+    setMarkers(keepMarkers);
     renderInfo();
-    setInfo(false);
+    setInfo(keepInfo);
     layout(false);
-    hideUI();
-    stage.focus({ preventScroll: true });
   }
 
   function hideViewer() {
@@ -667,6 +691,7 @@
     vimg.removeAttribute("src");
     $("parts").innerHTML = "";
     cur = null;
+    views = [];
     if (lastFocus && lastFocus.focus) lastFocus.focus();
   }
 
@@ -685,6 +710,9 @@
     else if (k === "0") { layout(false); }
     else if (k === "m" || k === "M") { if (cur.markers) setMarkers(!markersOn); }
     else if (k === "i" || k === "I") setInfo(!infoOn);
+    else if ((k === "ArrowLeft" || k === "ArrowRight") && V.s === 1 && views.length > 1) {
+      changeView(k === "ArrowRight" ? 1 : -1);
+    }
     else if (k === "ArrowLeft") { V.tx += step; apply(); }
     else if (k === "ArrowRight") { V.tx -= step; apply(); }
     else if (k === "ArrowUp") { V.ty += step; apply(); }
@@ -737,6 +765,8 @@
     $("b-markers").addEventListener("click", function () { setMarkers(!markersOn); });
     $("b-info").addEventListener("click", function () { setInfo(!infoOn); });
     $("b-close").addEventListener("click", closeViewer);
+    $("photo-prev").addEventListener("click", function () { changeView(-1); });
+    $("photo-next").addEventListener("click", function () { changeView(1); });
     ["pointermove", "pointerdown", "keydown"].forEach(function (ev) { $("viewer").addEventListener(ev, wakeUI); });
     document.addEventListener("keydown", onKey);
     window.addEventListener("resize", function () { if (cur) layout(V.s > 1); });

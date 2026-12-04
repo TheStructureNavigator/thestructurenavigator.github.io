@@ -14,6 +14,13 @@ astronomiczne pozostają lokalnie. Katalogi leżą w `tools/astro/cache/catalogs
 
 Wymagane: Python 3, `numpy scipy astropy opencv-python` (`requests` tylko dla `--gaia`).
 
+## Dodatkowe ujęcia tego samego obiektu
+
+Dodaj tablicę `variants` do wpisu głównego zdjęcia. Każde dodatkowe ujęcie ma swój unikalny `id`, pliki
+`fits` i `jpg` oraz opis PL+EN. Tytuł, typ, sprzęt i katalog źródłowy można odziedziczyć po zdjęciu głównym.
+Dane akwizycji i referencję WCS podaj dla danego ujęcia, jeśli ich potrzebuje. Budowanie przez
+`--only ID` używa identyfikatora zdjęcia głównego i generuje też jego warianty.
+
 ## Obiekty i katalogi (S3)
 Grupy: `ngc` (NGC + Messier), `ic`, `sh2`, `ldn` (LDN + Barnard), `star` (jasne gwiazdy, domyślnie V ≤ 6,0).
 Wyszukiwanie: WCS (TAN, PC/CD, SIP) -> piksele FITS -> zweryfikowana transformacja do JPG -> odrzucenie poza kadrem.

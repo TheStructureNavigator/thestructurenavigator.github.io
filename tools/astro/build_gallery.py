@@ -803,6 +803,12 @@ def process(photo, source_dir, catalog_path, use_gaia, cfg, star_mag_cli=None):
     }
 
 
+def variant_configs(photo):
+    # Wspólny tytuł i typ, osobne dane akwizycji i astrometrii dla każdego ujęcia.
+    shared = {k: photo[k] for k in ("title", "type", "equipment", "source_dir") if k in photo}
+    return [shared | variant for variant in photo.get("variants", [])]
+
+
 def main():
     sys.stdout.reconfigure(encoding="utf-8")
     ap = argparse.ArgumentParser()
@@ -816,7 +822,8 @@ def main():
     photos = [p for p in cfg["photos"] if not a.only or p["id"] == a.only]
     # wpisy z "placeholder": true nie mają plików - galeria pokazuje je jako "wkrótce"
     if a.originals_only:
-        miss = sum(copy_originals(p, cfg) for p in photos if not p.get("placeholder"))
+        miss = sum(copy_originals(p, cfg) for photo in photos if not photo.get("placeholder")
+                   for p in [photo, *variant_configs(photo)])
         if WARNINGS:
             print("\nOSTRZEŻENIA:", *["\n - " + w for w in WARNINGS])
         else:
@@ -828,7 +835,11 @@ def main():
             return {"id": p["id"], "placeholder": True, "type": p.get("type"), "title": p.get("title")}
         if p.get("composition"):
             return process_composition(p)
-        return process(p, Path(p.get("source_dir", cfg["source_dir"])), default_src / cfg["catalog"], a.gaia, cfg, a.star_mag)
+        result = process(p, Path(p.get("source_dir", cfg["source_dir"])), default_src / cfg["catalog"], a.gaia, cfg, a.star_mag)
+        variants = variant_configs(p)
+        if variants:
+            result["variants"] = [entry(variant) for variant in variants]
+        return result
     result = [entry(p) for p in photos]
     out = OUT / "data" / "gallery.js"  # zwykły skrypt, bo fetch() nie działa z file://
     if a.only and out.exists():  # --only: podmień tylko wybrany wpis, resztę zostaw

@@ -76,6 +76,21 @@ body.astro-lock { overflow: hidden; }
 #astro-viewer .ring:focus-visible { outline: 2px solid var(--astro-accent); outline-offset: 2px; }
 #astro-viewer .zoomctl { position: absolute; right: 0.7rem; bottom: max(0.8rem, env(safe-area-inset-bottom)); display: flex; flex-direction: column; gap: 0.35rem; }
 #astro-viewer .zoomctl button { background: rgba(11, 13, 16, 0.8); width: 2.4rem; padding: 0; font-size: 1.1rem; }
+#astro-viewer .version-nav {
+  position: absolute; left: 50%; bottom: max(0.8rem, env(safe-area-inset-bottom)); transform: translateX(-50%);
+  display: flex; align-items: center; gap: .55rem; padding: 2px; border: 1px solid var(--astro-line);
+  border-radius: 6px; background: rgba(11, 13, 16, .85); font-size: .8rem; font-variant-numeric: tabular-nums;
+}
+#astro-viewer .version-nav button {
+  width: 2.4rem; height: 2.4rem; padding: 0; border: 0; border-radius: 4px; background: transparent;
+  font-size: 1.35rem; line-height: 1;
+}
+#astro-viewer .version-nav button:hover, #astro-viewer .version-nav button:focus-visible { background: rgba(255,255,255,.14); }
+#astro-viewer.astro-info-open .version-nav { left: calc((100% - min(23rem, 100%)) / 2); }
+@media (max-width: 640px) {
+  #astro-viewer.astro-info-open .version-nav { left: 50%; bottom: calc(55% + .6rem); }
+}
+#astro-viewer .version-nav:not([hidden]) ~ .caption { bottom: calc(max(.8rem, env(safe-area-inset-bottom)) + 3rem); }
 #astro-viewer .hd {
   position: absolute; left: 0.8rem; bottom: 0.8rem; font-size: 0.75rem; color: var(--astro-dim);
   background: rgba(8, 11, 15, 0.4); padding: 0.15rem 0.5rem; border-radius: 3px;
