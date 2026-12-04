@@ -2,8 +2,20 @@
 :root { --astro-bg:#0b0d10; --astro-panel:#12161b; --astro-line:rgba(255,255,255,.1); --astro-text:#d8dde3; --astro-dim:#8a93a0; --astro-accent:#12b577; --astro-mark:rgba(205,218,232,.62); }
 body.astro-lock { overflow: hidden; }
 #astronomy-tab [hidden], #astro-viewer [hidden] { display: none !important; }
-#astronomy-tab .astro-grid { grid-column: 1 / -1; list-style: none; margin: 1.1rem 0 0; padding: 0; display: grid; gap: 1.2rem; grid-template-columns: repeat(3, minmax(0, 1fr)); }
-#astronomy-tab .astro-grid > li { min-width: 0; }
+#astronomy-tab .astro-grid { grid-column: 1 / -1; list-style: none; margin: .35rem 0 0; padding: 0; display: grid; gap: 1.2rem; grid-template-columns: repeat(3, minmax(0, 1fr)); }
+#astronomy-tab .astro-grid > li { min-width: 0; position: relative; }
+#astronomy-tab .astro-card-nav {
+  position: absolute; inset: 0; z-index: 3; display: flex; align-items: center; justify-content: space-between;
+  padding-inline: .5rem; pointer-events: none;
+}
+#astronomy-tab .astro-card-nav button {
+  display: grid; place-items: center; width: 2rem; height: 2rem; min-width: 36px; min-height: 36px;
+  padding: 0; border: 1px solid rgba(205, 218, 232, .35); border-radius: 50%; pointer-events: auto;
+  background: rgba(11, 13, 16, .82); color: var(--astro-text); font-size: 1.35rem; line-height: 1;
+}
+#astronomy-tab .astro-card-nav button:hover, #astronomy-tab .astro-card-nav button:focus-visible {
+  border-color: var(--astro-accent); background: #10191e;
+}
 @media (max-width: 900px) { #astronomy-tab .astro-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
 @media (max-width: 560px) { #astronomy-tab .astro-grid { grid-template-columns: minmax(0, 1fr); } }
 #astronomy-tab .astro-card { display: block; position: relative; overflow: hidden; border-radius: 8px; background: #07090b;

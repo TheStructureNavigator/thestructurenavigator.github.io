@@ -38,6 +38,7 @@
   var lang = pageLang();
   var data = null;
   var views = [], viewIndex = 0;
+  var cardViews = Object.create(null);
   var cur = null;           // bieżące zdjęcie
   // katalog galerii wyznaczony z adresu tego skryptu (działa w podścieżce i z file://)
   var base = document.currentScript ? new URL(".", document.currentScript.src).href : new URL("astro/", document.baseURI).href;
@@ -97,39 +98,65 @@
       var a = el("a", "astro-card");
       a.setAttribute("data-id", p.id);
       a.href = "#";
-      var im;
-      if (p.tiles) { // zestaw: osobne miniatury obok siebie (bez sklejania w jeden obraz)
-        im = el("div", "astro-set");
-        p.tiles.forEach(function (tl) {
-          var ti = el("img");
-          ti.src = url(tl.images.thumb.src);
-          ti.width = tl.images.thumb.w;
-          ti.height = tl.images.thumb.h;
-          ti.loading = "lazy";
-          ti.decoding = "async";
-          ti.alt = tr(tl.label);
-          im.appendChild(ti);
-        });
-      } else {
-        im = el("img");
-        im.src = url(p.images.thumb.src);
-        im.width = p.images.thumb.w;
-        im.height = p.images.thumb.h;
-        im.loading = "lazy";
-        im.decoding = "async";
-        im.alt = tr(p.title) + (p.alt_title ? " (" + tr(p.alt_title) + ")" : "");
-      }
-      if (p.type) a.appendChild(el("span", "astro-badge", kindName(p)));
-      var cap = el("span", "astro-cap");
-      cap.appendChild(el("b", null, tr(p.title)));
-      if (p.alt_title) cap.appendChild(el("small", "astro-alt", tr(p.alt_title)));
-      var objs = (p.markers || []).filter(function (m) { return m.kind !== "star"; }).map(function (m) { return m.label; });
-      if (objs.length) cap.appendChild(el("small", null, objs.join(" · ")));
-      a.appendChild(im);
-      a.appendChild(cap);
+      var photos = [p].concat(p.variants || []);
+      var index = cardViews[p.id] || 0;
+      renderCard(a, photos[index]);
       li.appendChild(a);
+      if (photos.length > 1) {
+        var nav = el("div", "astro-card-nav");
+        var status = el("span", "sr-only");
+        status.setAttribute("role", "status");
+        [-1, 1].forEach(function (step) {
+          var button = el("button", null, step < 0 ? "‹" : "›");
+          button.type = "button";
+          button.setAttribute("aria-label", t(step < 0 ? "previousPhoto" : "nextPhoto"));
+          button.addEventListener("click", function () {
+            index = (index + step + photos.length) % photos.length;
+            cardViews[p.id] = index;
+            renderCard(a, photos[index]);
+            status.textContent = (index + 1) + " / " + photos.length;
+          });
+          nav.appendChild(button);
+        });
+        nav.appendChild(status);
+        li.appendChild(nav);
+      }
       ul.appendChild(li);
     });
+  }
+
+  function renderCard(a, p) {
+    a.replaceChildren();
+    var im;
+    if (p.tiles) { // zestaw: osobne miniatury obok siebie (bez sklejania w jeden obraz)
+      im = el("div", "astro-set");
+      p.tiles.forEach(function (tl) {
+        var ti = el("img");
+        ti.src = url(tl.images.thumb.src);
+        ti.width = tl.images.thumb.w;
+        ti.height = tl.images.thumb.h;
+        ti.loading = "lazy";
+        ti.decoding = "async";
+        ti.alt = tr(tl.label);
+        im.appendChild(ti);
+      });
+    } else {
+      im = el("img");
+      im.src = url(p.images.thumb.src);
+      im.width = p.images.thumb.w;
+      im.height = p.images.thumb.h;
+      im.loading = "lazy";
+      im.decoding = "async";
+      im.alt = tr(p.title) + (p.alt_title ? " (" + tr(p.alt_title) + ")" : "");
+    }
+    if (p.type) a.appendChild(el("span", "astro-badge", kindName(p)));
+    var cap = el("span", "astro-cap");
+    cap.appendChild(el("b", null, tr(p.title)));
+    if (p.alt_title) cap.appendChild(el("small", "astro-alt", tr(p.alt_title)));
+    var objs = (p.markers || []).filter(function (m) { return m.kind !== "star"; }).map(function (m) { return m.label; });
+    if (objs.length) cap.appendChild(el("small", null, objs.join(" · ")));
+    a.appendChild(im);
+    a.appendChild(cap);
   }
 
   /* ---------- podgląd: stan pan/zoom ---------- */
@@ -645,7 +672,7 @@
     if (views.length && views[0].id === id && !v.hidden) return;
     lastFocus = document.activeElement;
     views = [p].concat(p.variants || []);
-    viewIndex = 0;
+    viewIndex = cardViews[id] || 0;
     showView(false, false);
     hideUI();
     stage.focus({ preventScroll: true });
