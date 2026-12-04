@@ -26,7 +26,30 @@
         "nights": [
           "2026-12-02"
         ]
-      }
+      },
+      "variants": [
+        {
+          "id": "m42-orion-nebula-lp",
+          "fits": "M 42_LP_FIRST.fits",
+          "jpg": "M 42_LP_FIRST.jpg",
+          "alt_title": {
+            "en": "M 42 · LP",
+            "pl": "M 42 · LP"
+          },
+          "description": {
+            "en": "The Orion Nebula (M 42) and its outer nebulosity, photographed through the Seestar LP filter.",
+            "pl": "Wielka Mgławica w Orionie (M 42) i jej zewnętrzne partie, sfotografowane z filtrem LP Seestara."
+          },
+          "acquisition": {
+            "filter": "LP",
+            "nights": [
+              "2026-12-02"
+            ]
+          },
+          "wcs_reference": "seestar_Stacked_80_M 42_30.0s_LP_20261202-224541.fit",
+          "wcs_from_jpg": true
+        }
+      ]
     },
     {
       "id": "ngc6960-veil-mosaic",
